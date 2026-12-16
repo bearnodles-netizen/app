@@ -66,6 +66,29 @@
     .brand { color: var(--accent); }
     .clock { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 
+    .device-readouts { display: flex; align-items: center; gap: 14px; }
+    .battery { display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0.02em; }
+    .battery-icon {
+      position: relative;
+      width: 19px;
+      height: 11px;
+      padding: 1px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+    }
+    .battery-icon::after {
+      position: absolute;
+      top: 2px;
+      right: -3px;
+      width: 2px;
+      height: 5px;
+      border-radius: 0 2px 2px 0;
+      background: currentColor;
+      content: "";
+    }
+    .battery-level { display: block; width: 0; height: 100%; border-radius: 1px; background: var(--accent); }
+    .battery[data-low="true"] .battery-level { background: var(--danger); }
+
     header { padding: 31px 2px 25px; }
 
     .eyebrow {
@@ -227,6 +250,27 @@
       accent-color: var(--accent);
     }
 
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 14px;
+    }
+    .setting-row strong, .setting-row small { display: block; }
+    .setting-row small { margin-top: 4px; color: var(--muted); line-height: 1.45; }
+    .setting-row .check { flex: 0 0 21px; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .gym-frame {
+      display: block;
+      width: calc(100% + 32px);
+      height: max(560px, min(76vh, 860px));
+      margin: 0 -16px -8px;
+      border: 0;
+      border-radius: 14px;
+      background: #080808;
+    }
+
     .icon-button {
       width: 36px;
       height: 36px;
@@ -327,7 +371,13 @@
   <div class="app">
     <div class="topline">
       <span class="brand">FOCUS</span>
-      <time class="clock" id="clock"></time>
+      <div class="device-readouts">
+        <span class="battery" id="battery" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Battery level unavailable">
+          <span class="battery-icon" aria-hidden="true"><span class="battery-level" id="battery-level"></span></span>
+          <span id="battery-percent">—</span>
+        </span>
+        <time class="clock" id="clock"></time>
+      </div>
     </div>
     <header id="header"></header>
     <main id="screen" tabindex="-1"></main>
@@ -341,7 +391,8 @@
 
     const STORAGE_KEY = "focus-data-v1";
     const DATABASE_NAME = "focus-library-v1";
-    const GYM = ["A short walk", "Bodyweight squats", "Wall push-ups", "Stretch for a minute"];
+    const GYM_DATABASE_NAME = "fitness_app";
+    const BREAKFAST_IDEAS = ["Oats and fruit", "Eggs and toast", "Yoghurt and granola", "Toast and banana"];
     const MENU = [
       { id: "music", icon: "♫", hint: "Your offline music" },
       { id: "rundown", icon: "☷", hint: "A few things for today" },
@@ -371,7 +422,7 @@
         name: "",
         rundown: [],
         breakfasts: [],
-        gym: GYM.map((text, index) => ({ id: `gym-${index}`, text, done: false })),
+        hideStatusBar: false,
         currentTrackId: null
       };
     }
@@ -386,7 +437,7 @@
           ...parsed,
           rundown: Array.isArray(parsed.rundown) ? parsed.rundown : [],
           breakfasts: Array.isArray(parsed.breakfasts) ? parsed.breakfasts : [],
-          gym: Array.isArray(parsed.gym) ? parsed.gym : makeDefaultData().gym
+          hideStatusBar: parsed.hideStatusBar === true
         };
       } catch (error) {
         console.error("Could not read Focus data.", error);
@@ -483,7 +534,7 @@
       switch (route) {
         case "music": return renderMusic();
         case "rundown": return renderChecklist("rundown", "Add one thing at a time. Your list is saved on this device.", "e.g. Take a breath");
-        case "breakfast": return renderChecklist("breakfast", "Save a breakfast idea for another morning.", "e.g. Toast and fruit");
+        case "breakfast": return renderBreakfast();
         case "gym": return renderGym();
         case "game": return renderGame();
         case "now-playing": return renderNowPlaying();
@@ -508,24 +559,20 @@
         </section>`;
     }
 
-    function renderGym() {
-      const done = data.gym.filter(item => item.done).length;
+    function renderBreakfast() {
       return `<section class="card">
-          <h2>Today's movement</h2>
-          <p class="muted">${done} of ${data.gym.length} checked off. Keep it gentle.</p>
-          <div class="progress" role="progressbar" aria-label="Gym list progress" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${data.gym.length || 1}">
-            <span style="width:${data.gym.length ? Math.round(done / data.gym.length * 100) : 0}%"></span>
-          </div>
-          <ul class="list">${data.gym.map(item => `<li class="list-item ${item.done ? "done" : ""}">
-            <input class="check" type="checkbox" data-toggle="gym" data-id="${escapeHTML(item.id)}" ${item.done ? "checked" : ""} aria-label="Mark ${escapeHTML(item.text)} ${item.done ? "not done" : "done"}">
-            <span class="item-text">${escapeHTML(item.text)}</span>
-            <button class="icon-button" type="button" data-remove="gym" data-id="${escapeHTML(item.id)}" aria-label="Remove ${escapeHTML(item.text)}">×</button>
-          </li>`).join("")}</ul>
-          <form class="form-row" data-form="gym">
-            <input name="text" type="text" maxlength="90" placeholder="Add an exercise" aria-label="Add an exercise" required>
-            <button class="button" type="submit">Add</button>
-          </form>
-          <button class="button secondary" type="button" data-action="reset-gym" style="margin-top:12px">Reset today's list</button>
+          <h2>Quick ideas</h2>
+          <p class="muted">Tap an idea to add it to your breakfast list.</p>
+          <div class="suggestions">${BREAKFAST_IDEAS.map(idea =>
+            `<button class="button secondary" type="button" data-breakfast-idea="${escapeHTML(idea)}">${escapeHTML(idea)}</button>`
+          ).join("")}</div>
+        </section>${renderChecklist("breakfasts", "Your saved ideas stay on this device.", "e.g. Something else")}`;
+    }
+
+    function renderGym() {
+      return `<section class="card gym-card">
+          <p class="muted">Workout plans and logs are saved on this device.</p>
+          <iframe class="gym-frame" src="gym/index.html" title="Reps gym tracker"></iframe>
         </section>`;
     }
 
@@ -583,8 +630,16 @@
         </form>
       </section>
       <section class="card">
+        <h2>Display</h2>
+        <label class="setting-row" for="hide-status-bar">
+          <span><strong>Hide phone status bar</strong><small>Hide the time, signal and battery indicators at the top of the screen.</small></span>
+          <input class="check" id="hide-status-bar" type="checkbox" data-setting="hideStatusBar" ${data.hideStatusBar ? "checked" : ""}>
+        </label>
+        <p class="muted" style="margin-top:12px">Swipe down from the top edge to reveal it temporarily.</p>
+      </section>
+      <section class="card">
         <h2>Your data</h2>
-        <p class="muted">Your lists, name, and imported music are kept on this device. Clearing data cannot be undone.</p>
+        <p class="muted">Your lists, name, music, and gym logs are kept on this device. Clearing data cannot be undone.</p>
         <button class="button danger" type="button" data-action="clear-data" style="margin-top:14px">Clear my data</button>
       </section>`;
     }
@@ -744,6 +799,13 @@
         return;
       }
 
+      const breakfastButton = event.target.closest("[data-breakfast-idea]");
+      if (breakfastButton) {
+        addEntry("breakfasts", breakfastButton.dataset.breakfastIdea);
+        showToast("Breakfast idea added.");
+        return;
+      }
+
       const playButton = event.target.closest("[data-play]");
       if (playButton) {
         playTrack(playButton.dataset.play).catch(error => {
@@ -788,11 +850,7 @@
 
       const actionButton = event.target.closest("[data-action]");
       const action = actionButton ? actionButton.dataset.action : null;
-      if (action === "reset-gym") {
-        data.gym = data.gym.map(item => ({ ...item, done: false }));
-        saveData();
-        render();
-      } else if (action === "new-game") {
+      if (action === "new-game") {
         gameTarget = randomNumber();
         gameAttempts = 0;
         render();
@@ -801,7 +859,7 @@
       } else if (action === "next-track") {
         changeTrack(1).catch(handleMusicError);
       } else if (action === "clear-data") {
-        if (confirm("Clear your Focus lists, settings, and saved music from this device? This cannot be undone.")) {
+        if (confirm("Clear your Focus and gym data, including saved music and workout logs? This cannot be undone.")) {
           clearAllData().catch(error => {
             console.error("Could not clear Focus data.", error);
             showToast("Couldn't clear all data. Please try again.");
@@ -817,23 +875,47 @@
 
     async function clearAllData() {
       localStorage.removeItem(STORAGE_KEY);
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("fitness_")) localStorage.removeItem(key);
+      }
       data = makeDefaultData();
+      applyStatusBarPreference(data.hideStatusBar);
       audio.pause();
       audio.removeAttribute("src");
       activeTrack = null;
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
       activeObjectUrl = null;
       await databaseRequest("readwrite", store => store.clear());
+      await deleteDatabase(GYM_DATABASE_NAME);
       await loadTracks();
       currentRoute = "home";
       render();
-      showToast("Your local Focus data was cleared.");
+      showToast("Your local Focus and gym data was cleared.");
+    }
+
+    function deleteDatabase(name) {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error || new Error(`Could not delete ${name}.`));
+        request.onblocked = () => reject(new Error(`Deleting ${name} is blocked by an open connection.`));
+      });
     }
 
     screen.addEventListener("submit", handleFormSubmit);
     screen.addEventListener("click", handleClick);
     header.addEventListener("click", handleClick);
     screen.addEventListener("change", event => {
+      const setting = event.target.closest("[data-setting]");
+      if (setting && setting.dataset.setting === "hideStatusBar") {
+        data.hideStatusBar = setting.checked;
+        saveData();
+        if (!applyStatusBarPreference(data.hideStatusBar)) {
+          showToast("Status bar control is available in the installed Android app.");
+        }
+        return;
+      }
+
       const checkbox = event.target.closest("[data-toggle]");
       if (checkbox) {
         const entry = data[checkbox.dataset.toggle].find(item => item.id === checkbox.dataset.id);
@@ -856,6 +938,60 @@
       }
     });
 
+    function applyStatusBarPreference(hidden) {
+      const bridge = window.FocusNative;
+      if (!bridge || typeof bridge.setStatusBarHidden !== "function") return false;
+      try {
+        bridge.setStatusBarHidden(Boolean(hidden));
+        return true;
+      } catch (error) {
+        console.error("Could not update the Android status bar.", error);
+        return false;
+      }
+    }
+
+    function setBatteryLevel(level) {
+      const battery = document.querySelector("#battery");
+      const numericLevel = Number(level);
+      if (!Number.isFinite(numericLevel) || numericLevel < 0 || numericLevel > 100) {
+        battery.removeAttribute("data-low");
+        battery.setAttribute("aria-label", "Battery level unavailable");
+        battery.removeAttribute("aria-valuenow");
+        document.querySelector("#battery-percent").textContent = "—";
+        document.querySelector("#battery-level").style.width = "0";
+        return;
+      }
+      const rounded = Math.round(numericLevel);
+      battery.dataset.low = rounded <= 20 ? "true" : "false";
+      battery.setAttribute("aria-label", `Battery ${rounded}%`);
+      battery.setAttribute("aria-valuenow", String(rounded));
+      document.querySelector("#battery-percent").textContent = `${rounded}%`;
+      document.querySelector("#battery-level").style.width = `${rounded}%`;
+    }
+
+    function updateBattery() {
+      try {
+        const bridge = window.FocusNative;
+        if (bridge && typeof bridge.getBatteryLevel === "function") {
+          setBatteryLevel(Number(bridge.getBatteryLevel()));
+          return;
+        }
+        if (typeof navigator.getBattery === "function") {
+          navigator.getBattery()
+            .then(battery => setBatteryLevel(battery.level * 100))
+            .catch(error => {
+              console.warn("Could not read the browser battery level.", error);
+              setBatteryLevel(NaN);
+            });
+          return;
+        }
+        setBatteryLevel(NaN);
+      } catch (error) {
+        console.error("Could not read the battery level.", error);
+        setBatteryLevel(NaN);
+      }
+    }
+
     audio.addEventListener("ended", () => {
       changeTrack(1).catch(handleMusicError);
     });
@@ -864,7 +1000,10 @@
     });
 
     updateClock();
+    updateBattery();
+    applyStatusBarPreference(data.hideStatusBar);
     setInterval(updateClock, 30_000);
+    setInterval(updateBattery, 60_000);
     render();
     loadTracks().then(restoreLastTrack).then(() => {
       if (currentRoute === "music") render();

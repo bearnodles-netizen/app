@@ -1,8 +1,12 @@
 # Focus
 
 Focus is a quiet, iPod-inspired home screen for Android. It keeps its notes,
-lists, settings, and imported music on the device; it does not need an account
-or a network connection to run.
+lists, settings, imported music, and gym logs on the device; it does not need
+an account or a network connection to run. The Gym section uses the Reps
+workout tracker, packaged with its required runtime assets for offline use.
+Online backup and iPod inbox syncing are disabled; Reps supports local backup
+files. Reps is adapted from [SammyJ3000/reps-gym-app](https://github.com/SammyJ3000/reps-gym-app)
+under its included MIT license.
 
 The minimum Android version is 8 (API 26). Focus does not require Google Play
 Services or Huawei Mobile Services and requests no Internet permission.
@@ -41,13 +45,16 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 
 ## Customize
 
-- The app is a single file: [`www/index.html`](www/index.html).
+- The Focus home screen and settings are in [`www/index.html`](www/index.html).
+- The Gym section is in [`www/gym/`](www/gym/). Its MIT license and the font
+  and runtime licenses are included alongside the bundled assets.
 - Change `appId` and `appName` in [`capacitor.config.json`](capacitor.config.json)
   before sharing the app. Use a unique reverse-domain ID, such as
   `com.yourname.focus`. If you change the ID, also update `applicationId` and
   `namespace` in `android/app/build.gradle`; if you change the name, update the
   app label in `android/app/src/main/res/values/strings.xml`.
-- The preset gym exercises are in the `GYM` list near the top of the script.
+- The status-bar option is in Settings. Swipe down from the top edge to reveal
+  the status bar temporarily when it is hidden.
 
 The APK built by GitHub Actions is a debug build for personal use. A signed
 release build can be added later.
