@@ -29,6 +29,7 @@ const PAUSES_KEY      = 'fitness_pauses';           // [{ start, end }] in ms, e
 const REPORT_SEEN_KEY = 'fitness_report_seen';      // 'YYYY-MM': the last monthly report that was opened
 const BAR_KEY         = 'fitness_bar_kg';           // bar weight for plate maths, default 20
 const IPOD_KEY        = 'fitness_ipod_arrivals';    // [{ id, at }]: iPod sessions whose arrival card is still on Home
+const PAST_VISITS_KEY = 'fitness_past_visits';
 
 function readJSON(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; } }
 function writeJSON(key, v)       { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
@@ -821,7 +822,7 @@ function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${M
 // ─────────────────────────────────────────
 
 const BACKUP_KEYS = ['fitness_programme_state', 'fitness_programmes', PLAN_KEY, SESS_KEY, PLAN_DATE_KEY, DRAFT_KEY, BODY_KEY, GOALS_KEY, PREFS_KEY, GOAL_KEY, GOAL_HIST_KEY, LIB_KEY, ALIAS_KEY, APP_PREFS_KEY,
-  PAUSES_KEY, REPORT_SEEN_KEY, BAR_KEY, IPOD_KEY];
+  PAUSES_KEY, REPORT_SEEN_KEY, BAR_KEY, IPOD_KEY, PAST_VISITS_KEY];
 
 function makeSnapshot() {
   const data = {};
@@ -916,25 +917,20 @@ function loadReportSeen() { return readJSON(REPORT_SEEN_KEY, null); }
 function loadBarKg()      { const v = Number(readJSON(BAR_KEY, 20)); return v > 0 ? v : 20; }
 function loadArrivals()   { const v = readJSON(IPOD_KEY, []); return Array.isArray(v) ? v : []; }
 function saveArrivals(a)  { if (a.length) writeJSON(IPOD_KEY, a); else localStorage.removeItem(IPOD_KEY); }
+function loadPastVisits() { const n = Number(readJSON(PAST_VISITS_KEY, 0)); return Number.isSafeInteger(n) ? Math.max(0, n) : 0; }
+function savePastVisits(n){ localStorage.setItem(PAST_VISITS_KEY, JSON.stringify(n)); }
 
 // ── The streak ──
-// Counted in Monday-to-Sunday weeks, by each session's own date, so an iPod session synced days late
-// still lands in the week it was trained. One constant picks the rule:
-//   'any'   a week counts when it has at least one session
-//   'full'  a week counts when every session of that programme week was done in it; a week with some
-//           sessions but not all neither adds to the run nor ends it
-// A week with no session ends the run, unless a pause covers it. Coming back after a short break
-// (up to EARN_BACK_WEEKS missed weeks), two sessions in the return week join the new run to the old one.
-const STREAK_RULE = 'any';   // 'any' | 'full'. 'any': train once a week to keep it going. 'full': finish the week's sessions to add a week.
-const EARN_BACK_WEEKS = 4;    // a longer lay-off than this starts a new run.
+// A week counts only when every session in that programme week's schedule is logged.
+// Paused weeks are skipped; an incomplete scheduled week breaks the run.
+const STREAK_RULE = 'full';
 const STREAK_COPY = {
-  any:  'Train once a week to keep it going.',
-  full: 'Finish the week’s sessions to add a week.',
+  full: 'Complete this week’s planned sessions to add another week.',
 };
 function weekKeyOf(dateStr) { return localISO(getWeekStart(new Date(dateStr + 'T12:00:00'))); }
 function prevWeekKey(k)     { return localISO(addDays(new Date(k + 'T12:00:00'), -7)); }
 
-// plans: { [programmeId]: plan }, used by the 'full' rule to know how many sessions a week needs.
+// plans: { [programmeId]: plan }, used to know how many sessions each programme week needs.
 function computeStreak(sessions, { rule = STREAK_RULE, pauses = [], plans = {}, fallbackNeed = 0, today = todayISO(), nowMs = Date.now() } = {}) {
   const W = {};
   sessions.forEach(s => {
@@ -955,59 +951,32 @@ function computeStreak(sessions, { rule = STREAK_RULE, pauses = [], plans = {}, 
     const i = g.lastIndexOf('|'), need = sessionNames(plans[g.slice(0, i)] || {}, g.slice(i + 1)).length;
     return need > 0 && set.size >= need;
   });
-  const adds = k => rule === 'full' ? full(k) : has(k);
+  const counts = k => rule === 'full' ? full(k) : !!W[k];
   const pausedWeek = k => {
     const a = new Date(k + 'T00:00:00').getTime(), b = addDays(new Date(k + 'T00:00:00'), 7).getTime();
     return pauses.some(p => p && typeof p.start === 'number' && p.start < b && (p.end ?? nowMs) > a);
   };
-  // Count back from week k. A missed week stops the count, unless the stretch that came after it
-  // opened with two or more sessions, in which case the gap is stepped over.
-  function run(k) {
-    let count = 0, segStart = null;
-    while (k >= first) {
-      if (has(k)) { if (adds(k)) count++; segStart = k; k = prevWeekKey(k); continue; }
-      if (pausedWeek(k)) { k = prevWeekKey(k); continue; }
-      if (segStart && W[segStart].n >= 2) {
-        let missed = 0, j = k;
-        while (j >= first && !has(j)) { if (!pausedWeek(j)) missed++; j = prevWeekKey(j); }
-        if (missed <= EARN_BACK_WEEKS) { k = j; segStart = null; continue; }
-      }
-      break;
-    }
-    return count;
-  }
-  // The last week with a session before k, and whether an unprotected empty week lies between.
-  function before(k) {
-    let missed = 0; k = prevWeekKey(k);
-    while (k >= first) { if (has(k)) return { last: k, missed }; if (!pausedWeek(k)) missed++; k = prevWeekKey(k); }
-    return { last: null, missed };
-  }
   const cur = weekKeyOf(today);
   const isPaused = pauses.some(p => p && typeof p.start === 'number' && p.end == null);
-  const b = before(cur);
-  if (has(cur)) {
-    // Back after a missed week with one session so far: the old run is held until the second.
-    if (b.last && b.missed && b.missed <= EARN_BACK_WEEKS && W[cur].n < 2) {
-      const old = run(b.last);
-      if (old > 0) return { weeks: old, held: true, paused: false, need: 2 - W[cur].n, rule };
-    }
-    return { weeks: run(cur), held: false, paused: false, need: 0, rule };
+  const currentComplete = counts(cur);
+  let k = currentComplete ? cur : prevWeekKey(cur);
+  let weeks = 0;
+  while (k >= first) {
+    if (pausedWeek(k)) { k = prevWeekKey(k); continue; }
+    if (!counts(k)) break;
+    weeks++;
+    k = prevWeekKey(k);
   }
-  if (!b.last) return none;
-  const weeks = run(b.last);
-  if (isPaused) return { weeks, held: weeks > 0, paused: true, need: 0, rule };
-  if (b.missed > EARN_BACK_WEEKS) return none;   // the old run is over; the next session starts a new one
-  if (b.missed) return { weeks, held: weeks > 0, paused: false, need: 2, rule };
-  return { weeks, held: false, paused: false, need: 0, rule };   // this week hasn't had its session yet
+  return { weeks, held: !currentComplete && weeks > 0, paused: isPaused, need: 0, rule };
 }
 function streakLine(st) {
   if (st.paused) return 'Paused. The run is held until you resume.';
-  if (st.held) return st.need === 1 ? 'One more session this week and the run carries on.' : 'Train twice this week and the run carries on.';
-  return STREAK_COPY[st.rule] || STREAK_COPY.any;
+  if (st.held) return 'Complete this week’s planned sessions to add another week.';
+  return STREAK_COPY[st.rule] || STREAK_COPY.full;
 }
 function streakWords(st) {
-  const unit = `${st.rule === 'full' ? 'full ' : ''}week${st.weeks === 1 ? '' : 's'}`;
-  return st.held ? [`${unit},`, 'held'] : [unit, 'in a row'];
+  const unit = `week${st.weeks === 1 ? '' : 's'}`;
+  return st.held ? [`${st.weeks} ${unit},`, 'in progress'] : [`${st.weeks} ${unit}`, 'in a row'];
 }
 function plansById(plan, prog, progHistory) {
   const out = {};
@@ -1600,9 +1569,9 @@ function IpodCard({ s, at, sessions, onSee, onDone }) {
   );
 }
 
-function HomeView({ sessions, bodyEntries, plan, prog, progHistory, pauses, activeGoal, session, arrivals, reportYm,
+function HomeView({ sessions, bodyEntries, plan, prog, progHistory, pauses, pastVisits, activeGoal, session, arrivals, reportYm,
                     onStartSession, onResume, onOpenSession, onGoToTab, onOpenPlan, onCompleteGoal, onGapChoice, onProgAction,
-                    onOpenReport, onArrivalDone }) {
+                    onOpenReport, onArrivalDone, onPastVisitChange }) {
   const now      = new Date();
   const total    = getTotalProgrammeWeeks(plan);
   const hasProg  = !!prog && total > 0;
@@ -1779,6 +1748,16 @@ function HomeView({ sessions, bodyEntries, plan, prog, progHistory, pauses, acti
         </button>
       )}
       {showRun && !gap && weekSec}
+      <section className="tile visit-count" aria-label="Total gym visits">
+        <div className="visit-count-info">
+          <b className="n">{(sessions.length + pastVisits).toLocaleString('en-GB')}</b>
+          <div><strong>Gym visits</strong><small>{sessions.length} saved automatically · {pastVisits} added from before</small></div>
+        </div>
+        <div className="visit-count-controls">
+          <button className="pill-btn" type="button" disabled={!pastVisits} onClick={() => onPastVisitChange(-1)} aria-label="Remove one past gym visit">−</button>
+          <button className="pill-btn" type="button" onClick={() => onPastVisitChange(1)} aria-label="Add one past gym visit">+ Add past</button>
+        </div>
+      </section>
       {upNext && list.length > 0 && (
         <section className="sec" data-sec="in this session">
           <h2 className="sec-h">In this session</h2>
@@ -3784,6 +3763,7 @@ function App() {
   const [tab,         setTab]         = useState('home');
   const [plan,        setPlan]        = useState(loadPlan);
   const [sessions,    setSessions]    = useState(loadSessions);
+  const [pastVisits,  setPastVisits]  = useState(loadPastVisits);
   const [session,     setSession]     = useState(loadDraftSession);
   // Land straight back in a session that was in progress when the tab died.
   const [sessionOpen, setSessionOpen] = useState(() => !!loadDraftSession());
@@ -3838,6 +3818,17 @@ function App() {
     clearTimeout(toastTimer.current);
     setToast({ msg, action });
     toastTimer.current = setTimeout(() => setToast(null), action ? 5000 : 2600);
+  }
+
+  function handlePastVisitChange(delta) {
+    const next = Math.max(0, pastVisits + delta);
+    try {
+      savePastVisits(next);
+      setPastVisits(next);
+    } catch (error) {
+      console.error('Could not update past gym visits.', error);
+      showToast('Could not save your gym visit count.');
+    }
   }
 
   function changeTab(next, page = null) {
@@ -4188,6 +4179,7 @@ function App() {
         ) : (
           <>
             {tab === 'home' && <HomeView sessions={sessions} bodyEntries={bodyEntries} plan={plan} prog={prog} progHistory={progHistory} pauses={pauses}
+              pastVisits={pastVisits} onPastVisitChange={handlePastVisitChange}
               activeGoal={activeGoal} session={session} arrivals={arrivals} reportYm={reportDue(sessions, reportSeen)}
               onStartSession={handleStartSession} onResume={() => setSessionOpen(true)} onOpenSession={handleOpenSession}
               onGoToTab={changeTab} onOpenPlan={openPlan} onCompleteGoal={handleCompleteGoal}

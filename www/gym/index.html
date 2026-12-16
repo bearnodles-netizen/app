@@ -614,6 +614,14 @@
     .tile.streak > b { font-size: 40px; line-height: 1; color: var(--t1); }
     .streak-w { display: block; font-size: 17px; font-weight: 600; color: var(--t1); }
     .streak .rule { margin-top: 2px; font-size: 15px; color: var(--t2); }
+    .tile.visit-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 14px 16px 14px 20px; }
+    .visit-count-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .visit-count-info > .n { font-size: 34px; line-height: 1; color: var(--now); }
+    .visit-count-info strong { display: block; font-size: 16px; color: var(--t1); }
+    .visit-count-info small { display: block; margin-top: 2px; font-size: 13px; color: var(--t2); }
+    .visit-count-controls { display: flex; align-items: center; gap: 6px; flex: none; }
+    .visit-count-controls .pill-btn { height: 40px; }
+    .visit-count-controls .pill-btn:disabled { opacity: .4; }
     /* What's in the session: a row per exercise, its sets and reps in a pill. */
     .home .today-list.tile { margin: 0; padding: 4px 12px 4px 16px; }
     .home .today-list.tile li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }

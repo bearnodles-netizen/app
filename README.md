@@ -52,6 +52,9 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
   [`www/gym/`](www/gym/).
 - In a workout, swipe a set row left to delete it; hold its numbered handle to
   drag it into a new order.
+- Gym streaks now count consecutive weeks where every planned session is
+  logged. Saved sessions update total visits automatically; you can add or
+  remove past visits to include workouts from before using Focus.
 - The To Do List reorders live as you drag a task's handle; the up/down arrow
   keys also work when a handle is focused.
 - Android Back steps through Gym's open sheets and screens before returning
