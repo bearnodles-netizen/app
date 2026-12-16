@@ -24,7 +24,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         applyStatusBarHidden(getPreferences(Context.MODE_PRIVATE).getBoolean(STATUS_BAR_HIDDEN, false));
     }
