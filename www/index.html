@@ -652,9 +652,6 @@
     }
 
     function renderSettings() {
-      const selectedLauncherIcon = window.FocusNative && typeof window.FocusNative.getLauncherIcon === "function"
-        ? window.FocusNative.getLauncherIcon()
-        : "original";
       return `<section class="card">
         <h2>Your name</h2>
         <p class="muted">Only used to personalize the greeting on this device.</p>
@@ -670,18 +667,6 @@
           <input class="check" id="hide-status-bar" type="checkbox" data-setting="hideStatusBar" ${data.hideStatusBar ? "checked" : ""}>
         </label>
         <p class="muted" style="margin-top:12px">Swipe down from the top edge to reveal it temporarily.</p>
-      </section>
-      <section class="card">
-        <h2>App icon</h2>
-        <p class="muted">Choose how Focus appears in your launcher. Your choice is saved on this device and kept when Focus is updated.</p>
-        <label class="setting-row" for="launcher-icon-original">
-          <span><strong>Original</strong><small>Blue mark on white</small></span>
-          <input class="check" id="launcher-icon-original" type="radio" name="launcher-icon" data-setting="launcherIcon" value="original" ${selectedLauncherIcon === "original" ? "checked" : ""}>
-        </label>
-        <label class="setting-row" for="launcher-icon-black-blue">
-          <span><strong>Black on blue</strong><small>Dark mark on a blue background</small></span>
-          <input class="check" id="launcher-icon-black-blue" type="radio" name="launcher-icon" data-setting="launcherIcon" value="blackBlue" ${selectedLauncherIcon === "blackBlue" ? "checked" : ""}>
-        </label>
       </section>
       <section class="card">
         <h2>Home app</h2>
@@ -1104,23 +1089,6 @@
         }
         return;
       }
-      if (setting && setting.dataset.setting === "launcherIcon") {
-        const bridge = window.FocusNative;
-        if (!bridge || typeof bridge.setLauncherIcon !== "function") {
-          showToast("Launcher icon choices are available in the installed Android app.");
-          render();
-          return;
-        }
-        if (!bridge.setLauncherIcon(setting.value)) {
-          showToast("Couldn't change the app icon. Please try again.");
-          render();
-          return;
-        }
-        render();
-        showToast("Icon updated. Your launcher may take a moment to refresh.");
-        return;
-      }
-
       const checkbox = event.target.closest("[data-toggle]");
       if (checkbox) {
         const entry = data[checkbox.dataset.toggle].find(item => item.id === checkbox.dataset.id);

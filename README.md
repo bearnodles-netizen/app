@@ -72,8 +72,6 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The status-bar option is in Settings. Swipe down from the top edge to reveal
   the status bar temporarily when it is hidden; the setting is reapplied when
   you return to Focus.
-- Settings can switch the launcher icon between the original and a black-on-blue
-  design. Android saves the choice across app updates.
 - Settings also has a shortcut to Android's Home app settings, where you can
   choose Focus or another installed launcher as the default.
 
