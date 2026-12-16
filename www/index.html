@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111312">
+  <meta name="description" content="A calm, offline-first place for your day.">
+  <title>Focus</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --bg: #111312;
+      --surface: #1b1e1c;
+      --surface-raised: #222623;
+      --line: #303632;
+      --text: #f0eee7;
+      --muted: #9c9e96;
+      --accent: #d3a66d;
+      --accent-soft: #473b2b;
+      --danger: #e18d7d;
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 300px;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% -18%, #34332b 0, transparent 48%),
+        var(--bg);
+      color: var(--text);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .app {
+      width: min(100%, 560px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: max(25px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .brand { color: var(--accent); }
+    .clock { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+
+    header { padding: 31px 2px 25px; }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.79rem;
+      font-weight: 650;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 8px 0 0;
+      font-size: clamp(2.15rem, 11vw, 3.2rem);
+      font-weight: 560;
+      letter-spacing: -0.055em;
+      line-height: 1.05;
+    }
+
+    .subtitle {
+      margin: 11px 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      line-height: 1.5;
+    }
+
+    main { flex: 1; }
+
+    .menu {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .menu-item {
+      width: 100%;
+      min-height: 72px;
+      padding: 12px 17px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 140ms ease;
+    }
+
+    .menu-item:last-child { border-bottom: 0; }
+    .menu-item:hover, .menu-item:focus-visible { background: var(--surface-raised); }
+
+    .icon {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: #292a24;
+      color: var(--accent);
+      font-size: 1.1rem;
+    }
+
+    .menu-label { font-size: 1.04rem; font-weight: 560; }
+    .menu-hint { display: block; margin-top: 3px; color: var(--muted); font-size: 0.8rem; }
+    .chevron { color: #777a72; font-size: 1.3rem; }
+
+    .card {
+      padding: 19px;
+      margin-bottom: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.08rem;
+      font-weight: 580;
+      letter-spacing: -0.02em;
+    }
+
+    .muted, .empty { color: var(--muted); line-height: 1.5; }
+    .empty { margin: 8px 0 0; font-size: 0.92rem; }
+    .card p { margin: 0; }
+
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 17px;
+      padding: 9px 0;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .form-row { display: flex; gap: 9px; margin-top: 14px; }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      padding: 12px 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #131614;
+      color: var(--text);
+    }
+
+    .button {
+      min-height: 44px;
+      padding: 10px 15px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      background: var(--accent);
+      color: #211b13;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .button.secondary {
+      border-color: var(--line);
+      background: var(--surface-raised);
+      color: var(--text);
+    }
+
+    .button.danger {
+      border-color: #583932;
+      background: #33211e;
+      color: var(--danger);
+    }
+
+    .button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .list { display: grid; gap: 8px; margin: 13px 0 0; padding: 0; list-style: none; }
+
+    .list-item {
+      min-height: 52px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #171a18;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .list-item .item-text { flex: 1; overflow-wrap: anywhere; }
+    .list-item.done .item-text { color: var(--muted); text-decoration: line-through; }
+
+    .check {
+      width: 21px;
+      height: 21px;
+      flex: 0 0 21px;
+      accent-color: var(--accent);
+    }
+
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    .icon-button:hover { background: var(--surface-raised); color: var(--danger); }
+    .file-input { display: none; }
+
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 15px;
+      border-radius: 13px;
+      background: var(--accent);
+      color: #211b13;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .track-meta { min-width: 0; flex: 1; }
+    .track-meta small { display: block; margin-top: 4px; color: var(--muted); }
+    .track-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    audio { width: 100%; margin-top: 14px; accent-color: var(--accent); }
+    audio[hidden] { display: none; }
+
+    .guess-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .guess-grid .button { padding-inline: 5px; }
+
+    .progress {
+      height: 6px;
+      overflow: hidden;
+      margin-top: 15px;
+      border-radius: 99px;
+      background: #303632;
+    }
+
+    .progress span {
+      height: 100%;
+      display: block;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 180ms ease;
+    }
+
+    footer {
+      padding-top: 23px;
+      color: #72766e;
+      font-size: 0.78rem;
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      z-index: 3;
+      right: 18px;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 18px;
+      width: fit-content;
+      max-width: min(480px, calc(100vw - 36px));
+      margin: auto;
+      padding: 12px 16px;
+      border: 1px solid #474b42;
+      border-radius: 14px;
+      background: #292d29;
+      color: var(--text);
+      box-shadow: 0 8px 30px #0008;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 380px) {
+      .app { padding-inline: 16px; }
+      .menu-item { padding-inline: 12px; }
+      .card { padding: 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topline">
+      <span class="brand">FOCUS</span>
+      <time class="clock" id="clock"></time>
+    </div>
+    <header id="header"></header>
+    <main id="screen" tabindex="-1"></main>
+    <audio id="audio" controls hidden></audio>
+    <footer>Everything here stays on this device.</footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    "use strict";
+
+    const STORAGE_KEY = "focus-data-v1";
+    const DATABASE_NAME = "focus-library-v1";
+    const GYM = ["A short walk", "Bodyweight squats", "Wall push-ups", "Stretch for a minute"];
+    const MENU = [
+      { id: "music", icon: "♫", hint: "Your offline music" },
+      { id: "rundown", icon: "☷", hint: "A few things for today" },
+      { id: "breakfast", icon: "◒", hint: "Make the morning easy" },
+      { id: "game", icon: "✳", hint: "A tiny number game" },
+      { id: "gym", icon: "↗", hint: "Move at your own pace" },
+      { id: "now-playing", icon: "▶", hint: "Back to the music" },
+      { id: "settings", icon: "⚙", hint: "Make Focus yours" }
+    ];
+
+    const header = document.querySelector("#header");
+    const screen = document.querySelector("#screen");
+    const audio = document.querySelector("#audio");
+    const toast = document.querySelector("#toast");
+    let data = loadData();
+    let tracks = [];
+    let currentRoute = "home";
+    let activeTrack = null;
+    let activeObjectUrl = null;
+    let noticeTimer;
+    let gameTarget = randomNumber();
+    let gameAttempts = 0;
+    let storageWarningShown = false;
+
+    function makeDefaultData() {
+      return {
+        name: "",
+        rundown: [],
+        breakfasts: [],
+        gym: GYM.map((text, index) => ({ id: `gym-${index}`, text, done: false })),
+        currentTrackId: null
+      };
+    }
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return makeDefaultData();
+        const parsed = JSON.parse(saved);
+        return {
+          ...makeDefaultData(),
+          ...parsed,
+          rundown: Array.isArray(parsed.rundown) ? parsed.rundown : [],
+          breakfasts: Array.isArray(parsed.breakfasts) ? parsed.breakfasts : [],
+          gym: Array.isArray(parsed.gym) ? parsed.gym : makeDefaultData().gym
+        };
+      } catch (error) {
+        console.error("Could not read Focus data.", error);
+        setTimeout(() => showToast("Saved data couldn't be read. Focus started with a fresh copy."), 0);
+        return makeDefaultData();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        return true;
+      } catch (error) {
+        console.error("Could not save Focus data.", error);
+        if (!storageWarningShown) {
+          storageWarningShown = true;
+          showToast("Couldn't save changes on this device.");
+        }
+        return false;
+      }
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { toast.hidden = true; }, 3200);
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    function makeId() {
+      return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function randomNumber() {
+      return Math.floor(Math.random() * 10) + 1;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.querySelector("#clock").textContent = now.toLocaleTimeString([], {
+        hour: "numeric", minute: "2-digit"
+      });
+    }
+
+    function menuMarkup() {
+      return `<nav class="menu" aria-label="Focus sections">
+        ${MENU.map(item => `<button class="menu-item" type="button" data-route="${item.id}">
+          <span class="icon" aria-hidden="true">${item.icon}</span>
+          <span><span class="menu-label">${item.id === "now-playing" ? "Now Playing" : titleCase(item.id)}</span>
+            <span class="menu-hint">${item.hint}</span></span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </button>`).join("")}
+      </nav>`;
+    }
+
+    function titleCase(value) {
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    function render() {
+      const greeting = data.name.trim() ? `Good to see you, ${escapeHTML(data.name.trim())}.` : "A little space to be here.";
+      if (currentRoute === "home") {
+        header.innerHTML = `<div class="eyebrow">${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+          <h1>${greeting}</h1>
+          <p class="subtitle">Choose a place to begin. No rush.</p>`;
+        screen.innerHTML = menuMarkup();
+        audio.hidden = true;
+        return;
+      }
+
+      const item = MENU.find(entry => entry.id === currentRoute);
+      const title = item ? (item.id === "now-playing" ? "Now Playing" : titleCase(item.id)) : "Focus";
+      header.innerHTML = `<button class="back" type="button" data-route="home"><span aria-hidden="true">←</span> Home</button>
+        <div class="eyebrow">FOCUS / ${escapeHTML(title)}</div><h1>${escapeHTML(title)}</h1>`;
+      screen.innerHTML = renderRoute(currentRoute);
+      audio.hidden = !["music", "now-playing"].includes(currentRoute) || !activeTrack;
+      if (audio.parentElement !== screen && currentRoute === "now-playing" && activeTrack) {
+        const playerSlot = document.querySelector("#player-slot");
+        if (playerSlot) playerSlot.appendChild(audio);
+      } else if (currentRoute === "music" && activeTrack) {
+        const playerSlot = document.querySelector("#player-slot");
+        if (playerSlot) playerSlot.appendChild(audio);
+      }
+      updatePlayerSlot();
+    }
+
+    function renderRoute(route) {
+      switch (route) {
+        case "music": return renderMusic();
+        case "rundown": return renderChecklist("rundown", "Add one thing at a time. Your list is saved on this device.", "e.g. Take a breath");
+        case "breakfast": return renderChecklist("breakfast", "Save a breakfast idea for another morning.", "e.g. Toast and fruit");
+        case "gym": return renderGym();
+        case "game": return renderGame();
+        case "now-playing": return renderNowPlaying();
+        case "settings": return renderSettings();
+        default: return `<p class="muted">That page isn't available.</p>`;
+      }
+    }
+
+    function renderChecklist(key, description, placeholder) {
+      const entries = data[key];
+      return `<section class="card">
+          <p class="muted">${description}</p>
+          <form class="form-row" data-form="${key}">
+            <input name="text" type="text" maxlength="90" placeholder="${placeholder}" aria-label="${placeholder}" required>
+            <button class="button" type="submit">Add</button>
+          </form>
+          ${entries.length ? `<ul class="list">${entries.map(entry => `<li class="list-item ${entry.done ? "done" : ""}">
+            <input class="check" type="checkbox" data-toggle="${key}" data-id="${escapeHTML(entry.id)}" ${entry.done ? "checked" : ""} aria-label="Mark ${escapeHTML(entry.text)} ${entry.done ? "not done" : "done"}">
+            <span class="item-text">${escapeHTML(entry.text)}</span>
+            <button class="icon-button" type="button" data-remove="${key}" data-id="${escapeHTML(entry.id)}" aria-label="Remove ${escapeHTML(entry.text)}">×</button>
+          </li>`).join("")}</ul>` : `<p class="empty">Nothing here yet. Add something small if you like.</p>`}
+        </section>`;
+    }
+
+    function renderGym() {
+      const done = data.gym.filter(item => item.done).length;
+      return `<section class="card">
+          <h2>Today's movement</h2>
+          <p class="muted">${done} of ${data.gym.length} checked off. Keep it gentle.</p>
+          <div class="progress" role="progressbar" aria-label="Gym list progress" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${data.gym.length || 1}">
+            <span style="width:${data.gym.length ? Math.round(done / data.gym.length * 100) : 0}%"></span>
+          </div>
+          <ul class="list">${data.gym.map(item => `<li class="list-item ${item.done ? "done" : ""}">
+            <input class="check" type="checkbox" data-toggle="gym" data-id="${escapeHTML(item.id)}" ${item.done ? "checked" : ""} aria-label="Mark ${escapeHTML(item.text)} ${item.done ? "not done" : "done"}">
+            <span class="item-text">${escapeHTML(item.text)}</span>
+            <button class="icon-button" type="button" data-remove="gym" data-id="${escapeHTML(item.id)}" aria-label="Remove ${escapeHTML(item.text)}">×</button>
+          </li>`).join("")}</ul>
+          <form class="form-row" data-form="gym">
+            <input name="text" type="text" maxlength="90" placeholder="Add an exercise" aria-label="Add an exercise" required>
+            <button class="button" type="submit">Add</button>
+          </form>
+          <button class="button secondary" type="button" data-action="reset-gym" style="margin-top:12px">Reset today's list</button>
+        </section>`;
+    }
+
+    function renderMusic() {
+      return `<section class="card">
+        <h2>Your music, offline</h2>
+        <p class="muted">Choose audio files stored on this device. They stay in this app's private library.</p>
+        <div class="form-row">
+          <label class="file-label" for="music-files">Add music</label>
+          <input class="file-input" id="music-files" type="file" accept="audio/*" multiple>
+          <button class="button secondary" type="button" data-route="now-playing">Now Playing</button>
+        </div>
+        ${tracks.length ? `<ul class="list">${tracks.map(track => `<li class="list-item">
+          <button class="icon-button" type="button" data-play="${escapeHTML(track.id)}" aria-label="Play ${escapeHTML(track.name)}">▶</button>
+          <span class="track-meta"><span class="track-title">${escapeHTML(track.name)}</span><small>${formatBytes(track.size)}</small></span>
+          <button class="icon-button" type="button" data-delete-track="${escapeHTML(track.id)}" aria-label="Remove ${escapeHTML(track.name)}">×</button>
+        </li>`).join("")}</ul>` : `<p class="empty">Your library is empty. Add a song to get started.</p>`}
+        <div id="player-slot"></div>
+      </section>`;
+    }
+
+    function renderNowPlaying() {
+      return `<section class="card">
+        ${activeTrack ? `<h2 class="track-title">${escapeHTML(activeTrack.name)}</h2>
+          <p class="muted">Playing from your on-device library.</p>
+          <div id="player-slot"></div>
+          <div class="form-row">
+            <button class="button secondary" type="button" data-action="previous-track">Previous</button>
+            <button class="button secondary" type="button" data-action="next-track">Next</button>
+            <button class="button" type="button" data-route="music">Library</button>
+          </div>` : `<h2>Nothing playing yet</h2>
+          <p class="muted">Add audio files to your offline library, then choose a song.</p>
+          <button class="button" type="button" data-route="music" style="margin-top:14px">Open music</button>`}
+      </section>`;
+    }
+
+    function renderGame() {
+      return `<section class="card">
+        <h2>Find the number</h2>
+        <p class="muted" id="game-message">Pick a number from 1 to 10. Just a little break.</p>
+        <div class="guess-grid">${Array.from({ length: 10 }, (_, index) => index + 1).map(number =>
+          `<button class="button secondary" type="button" data-guess="${number}" ${gameTarget === 0 ? "disabled" : ""}>${number}</button>`
+        ).join("")}</div>
+        <button class="button" type="button" data-action="new-game" style="margin-top:16px">New game</button>
+      </section>`;
+    }
+
+    function renderSettings() {
+      return `<section class="card">
+        <h2>Your name</h2>
+        <p class="muted">Only used to personalize the greeting on this device.</p>
+        <form class="form-row" data-form="name">
+          <input name="text" type="text" maxlength="32" placeholder="What should Focus call you?" value="${escapeHTML(data.name)}" aria-label="Your name">
+          <button class="button" type="submit">Save</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Your data</h2>
+        <p class="muted">Your lists, name, and imported music are kept on this device. Clearing data cannot be undone.</p>
+        <button class="button danger" type="button" data-action="clear-data" style="margin-top:14px">Clear my data</button>
+      </section>`;
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes)) return "";
+      const units = ["B", "KB", "MB", "GB"];
+      let size = bytes;
+      let unit = 0;
+      while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+      return `${size.toFixed(unit ? 1 : 0)} ${units[unit]}`;
+    }
+
+    function updatePlayerSlot() {
+      if (!activeTrack) return;
+      const slot = document.querySelector("#player-slot");
+      if (!slot) return;
+      slot.append(audio);
+      audio.hidden = false;
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DATABASE_NAME, 1);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains("tracks")) {
+            request.result.createObjectStore("tracks", { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("Could not open music library."));
+      });
+    }
+
+    async function databaseRequest(mode, operation) {
+      const db = await openDatabase();
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = db.transaction("tracks", mode);
+          const request = operation(transaction.objectStore("tracks"));
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("Music library operation failed."));
+          transaction.onabort = () => reject(transaction.error || new Error("Music library operation was cancelled."));
+        });
+      } finally {
+        db.close();
+      }
+    }
+
+    async function loadTracks() {
+      tracks = await databaseRequest("readonly", store => store.getAll());
+      tracks.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    async function restoreLastTrack() {
+      if (!data.currentTrackId) return;
+      const track = await databaseRequest("readonly", store => store.get(data.currentTrackId));
+      if (!track) {
+        data.currentTrackId = null;
+        saveData();
+        return;
+      }
+      activeTrack = track;
+      activeObjectUrl = URL.createObjectURL(track.blob);
+      audio.src = activeObjectUrl;
+    }
+
+    async function addMusicFiles(files) {
+      for (const file of files) {
+        if (!file.type.startsWith("audio/")) continue;
+        await databaseRequest("readwrite", store => store.put({
+          id: makeId(), name: file.name, size: file.size, type: file.type, blob: file
+        }));
+      }
+      await loadTracks();
+      render();
+      showToast(`${files.length} file${files.length === 1 ? "" : "s"} added to your library.`);
+    }
+
+    async function playTrack(id) {
+      const track = await databaseRequest("readonly", store => store.get(id));
+      if (!track) throw new Error("That song is no longer in your library.");
+      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = URL.createObjectURL(track.blob);
+      activeTrack = track;
+      data.currentTrackId = track.id;
+      saveData();
+      audio.src = activeObjectUrl;
+      audio.hidden = false;
+      render();
+      try {
+        await audio.play();
+      } catch (error) {
+        console.error("Audio playback could not start.", error);
+        showToast("Tap play in the audio controls to start this song.");
+      }
+    }
+
+    async function changeTrack(direction) {
+      if (!tracks.length) {
+        showToast("Add music to your library first.");
+        return;
+      }
+      const index = tracks.findIndex(track => activeTrack && track.id === activeTrack.id);
+      const next = (index + direction + tracks.length) % tracks.length;
+      await playTrack(tracks[next].id);
+    }
+
+    async function deleteTrack(id) {
+      await databaseRequest("readwrite", store => store.delete(id));
+      if (activeTrack && activeTrack.id === id) {
+        audio.pause();
+        audio.removeAttribute("src");
+        activeTrack = null;
+        data.currentTrackId = null;
+        saveData();
+        if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+      await loadTracks();
+      render();
+      showToast("Song removed from your library.");
+    }
+
+    function addEntry(key, text) {
+      if (!text.trim()) return;
+      data[key].push({ id: makeId(), text: text.trim(), done: false });
+      saveData();
+      render();
+    }
+
+    function handleFormSubmit(event) {
+      const form = event.target.closest("form[data-form]");
+      if (!form) return;
+      event.preventDefault();
+      const key = form.dataset.form;
+      const value = new FormData(form).get("text");
+      const text = value ? value.toString() : "";
+      if (key === "name") {
+        data.name = text.trim();
+        saveData();
+        render();
+        showToast(data.name ? "Name saved on this device." : "Name cleared.");
+      } else {
+        addEntry(key, text);
+        showToast("Added.");
+      }
+    }
+
+    function handleClick(event) {
+      const routeButton = event.target.closest("[data-route]");
+      if (routeButton) {
+        currentRoute = routeButton.dataset.route;
+        render();
+        screen.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      const playButton = event.target.closest("[data-play]");
+      if (playButton) {
+        playTrack(playButton.dataset.play).catch(error => {
+          console.error("Could not play selected music.", error);
+          showToast("Couldn't open that song. Try adding it again.");
+        });
+        return;
+      }
+
+      const deleteButton = event.target.closest("[data-delete-track]");
+      if (deleteButton) {
+        deleteTrack(deleteButton.dataset.deleteTrack).catch(error => {
+          console.error("Could not remove music.", error);
+          showToast("Couldn't remove that song.");
+        });
+        return;
+      }
+
+      const removeButton = event.target.closest("[data-remove]");
+      if (removeButton) {
+        const { remove: key, id } = removeButton.dataset;
+        data[key] = data[key].filter(entry => entry.id !== id);
+        saveData();
+        render();
+        return;
+      }
+
+      const guessButton = event.target.closest("[data-guess]");
+      if (guessButton) {
+        gameAttempts++;
+        const guess = Number(guessButton.dataset.guess);
+        const message = guess === gameTarget
+          ? `That's it! You got it in ${gameAttempts} ${gameAttempts === 1 ? "try" : "tries"}.`
+          : guess < gameTarget ? "A little higher." : "A little lower.";
+        document.querySelector("#game-message").textContent = message;
+        if (guess === gameTarget) {
+          gameTarget = 0;
+          screen.querySelectorAll("[data-guess]").forEach(button => { button.disabled = true; });
+        }
+        return;
+      }
+
+      const actionButton = event.target.closest("[data-action]");
+      const action = actionButton ? actionButton.dataset.action : null;
+      if (action === "reset-gym") {
+        data.gym = data.gym.map(item => ({ ...item, done: false }));
+        saveData();
+        render();
+      } else if (action === "new-game") {
+        gameTarget = randomNumber();
+        gameAttempts = 0;
+        render();
+      } else if (action === "previous-track") {
+        changeTrack(-1).catch(handleMusicError);
+      } else if (action === "next-track") {
+        changeTrack(1).catch(handleMusicError);
+      } else if (action === "clear-data") {
+        if (confirm("Clear your Focus lists, settings, and saved music from this device? This cannot be undone.")) {
+          clearAllData().catch(error => {
+            console.error("Could not clear Focus data.", error);
+            showToast("Couldn't clear all data. Please try again.");
+          });
+        }
+      }
+    }
+
+    function handleMusicError(error) {
+      console.error("Music operation failed.", error);
+      showToast("Couldn't access your music library.");
+    }
+
+    async function clearAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      data = makeDefaultData();
+      audio.pause();
+      audio.removeAttribute("src");
+      activeTrack = null;
+      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = null;
+      await databaseRequest("readwrite", store => store.clear());
+      await loadTracks();
+      currentRoute = "home";
+      render();
+      showToast("Your local Focus data was cleared.");
+    }
+
+    screen.addEventListener("submit", handleFormSubmit);
+    screen.addEventListener("click", handleClick);
+    header.addEventListener("click", handleClick);
+    screen.addEventListener("change", event => {
+      const checkbox = event.target.closest("[data-toggle]");
+      if (checkbox) {
+        const entry = data[checkbox.dataset.toggle].find(item => item.id === checkbox.dataset.id);
+        if (entry) {
+          entry.done = checkbox.checked;
+          saveData();
+          render();
+        }
+        return;
+      }
+
+      if (event.target.id === "music-files") {
+        const files = Array.from(event.target.files || []);
+        if (files.length) {
+          addMusicFiles(files).catch(error => {
+            console.error("Could not add music.", error);
+            showToast("Couldn't add those files. Check available device storage.");
+          });
+        }
+      }
+    });
+
+    audio.addEventListener("ended", () => {
+      changeTrack(1).catch(handleMusicError);
+    });
+    audio.addEventListener("error", () => {
+      if (activeTrack) showToast("This audio file couldn't be played on this device.");
+    });
+
+    updateClock();
+    setInterval(updateClock, 30_000);
+    render();
+    loadTracks().then(restoreLastTrack).then(() => {
+      if (currentRoute === "music") render();
+    }).catch(error => {
+      console.error("Could not load music library.", error);
+      showToast("Your offline music library couldn't be opened.");
+    });
+  </script>
+</body>
+</html>
