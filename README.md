@@ -48,13 +48,19 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The Focus home screen and settings are in [`www/index.html`](www/index.html).
 - The Gym section is in [`www/gym/`](www/gym/). Its MIT license and the font
   and runtime licenses are included alongside the bundled assets.
+- The To Do List can be reordered by dragging its handle; the up/down arrow
+  keys also work when a handle is focused.
+- Android Back steps through Gym's open sheets and screens before returning
+  from Gym to Focus's home screen. Other Focus sections return to the home
+  screen directly. The last open section is restored when Focus is reopened.
 - Change `appId` and `appName` in [`capacitor.config.json`](capacitor.config.json)
   before sharing the app. Use a unique reverse-domain ID, such as
   `com.yourname.focus`. If you change the ID, also update `applicationId` and
   `namespace` in `android/app/build.gradle`; if you change the name, update the
   app label in `android/app/src/main/res/values/strings.xml`.
 - The status-bar option is in Settings. Swipe down from the top edge to reveal
-  the status bar temporarily when it is hidden.
+  the status bar temporarily when it is hidden; the setting is reapplied when
+  you return to Focus.
 
 The APK built by GitHub Actions is a debug build for personal use. A signed
 release build can be added later.

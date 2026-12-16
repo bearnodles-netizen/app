@@ -1062,6 +1062,7 @@
   <script type="text/babel" data-presets="env,react">
 
 const { useState, useRef, useEffect, useMemo } = React;
+const sheetBackHandlers = [];
 
 // ─────────────────────────────────────────
 // Constants & storage
@@ -3105,7 +3106,12 @@ function Sheet({ onClose, tall, children, label }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    sheetBackHandlers.push(close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const index = sheetBackHandlers.lastIndexOf(close);
+      if (index >= 0) sheetBackHandlers.splice(index, 1);
+    };
   }, []);
   // Drag down from the handle or header to dismiss: past 42% of its height, or flicked.
   // The pointer is only captured once it has moved 6px, so taps inside still land.
@@ -4277,8 +4283,9 @@ function ImportCard({ plan, prog, onImport }) {
         onDrop={e => { e.preventDefault(); setOver(false); processFile(e.dataTransfer.files[0]); }}>
         <strong>{total ? 'Import a new plan' : 'Import your plan'}</strong>
         <span className="muted" style={{ fontSize: 14 }}>Tap to pick a CSV file. Your logs always stay.</span>
-        <input ref={fileRef} type="file" accept=".csv,.txt,.md" style={{ display: 'none' }} onChange={e => { processFile(e.target.files[0]); e.target.value = ''; }}/>
       </div>
+      <input ref={fileRef} type="file" accept="text/csv,application/vnd.ms-excel,text/comma-separated-values"
+        style={{ display: 'none' }} onChange={e => { processFile(e.target.files[0]); e.target.value = ''; }}/>
       <button className="link-btn" onClick={() => setShowFormat(!showFormat)}>{showFormat ? 'Hide the CSV format' : 'Show the CSV format'}</button>
       {showFormat && <>
         <div className="code">{`Week,Day,Exercise,Sets,Reps,Weight
@@ -4644,6 +4651,7 @@ function App() {
   const toastTimer = useRef();
   const touch = useRef(null);
   const scrollMemo = useRef({});
+  const gymBackState = useRef(null);
 
   const library = useMemo(() => buildLibrary(sessions, plan, customLib), [sessions, plan, customLib, aliases]);
 
@@ -4680,6 +4688,56 @@ function App() {
     requestAnimationFrame(() => window.scrollTo(0, next === tab || page ? 0 : (scrollMemo.current[next] || 0)));
   }
   const openPlan = page => changeTab('plan', typeof page === 'string' ? page : null);
+
+  gymBackState.current = {
+    tab, sessionOpen, planPage, reportOpen, summary, editing,
+    setTab, setSessionOpen, setPlanPage, setReportOpen, setSummary, setEditing, changeTab,
+  };
+
+  useEffect(() => {
+    const handleBack = () => {
+      if (sheetBackHandlers.length) {
+        sheetBackHandlers[sheetBackHandlers.length - 1]();
+        return true;
+      }
+
+      const state = gymBackState.current;
+      if (state.summary) {
+        state.setSummary(null);
+        state.setTab('home');
+        state.setPlanPage(null);
+        return true;
+      }
+      if (state.reportOpen) {
+        state.setReportOpen(null);
+        return true;
+      }
+      if (state.sessionOpen) {
+        state.setSessionOpen(false);
+        state.setTab('week');
+        state.setPlanPage(null);
+        return true;
+      }
+      if (state.editing) {
+        state.setEditing(null);
+        return true;
+      }
+      if (state.planPage) {
+        state.setPlanPage(null);
+        return true;
+      }
+      if (state.tab !== 'home') {
+        state.changeTab('home');
+        return true;
+      }
+      return false;
+    };
+
+    window.repsHandleBack = handleBack;
+    return () => {
+      if (window.repsHandleBack === handleBack) delete window.repsHandleBack;
+    };
+  }, []);
 
   // ── New in v6: the pause dates, the report that's been seen, the bar, iPod arrivals, carrying a weight into the plan ──
   function pauseStart(now) { const p = [...loadPauses().filter(x => x && x.end != null), { start: now, end: null }]; savePauses(p); setPauses(p); }

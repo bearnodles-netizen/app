@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111312">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="A calm, offline-first place for your day.">
   <title>Focus</title>
   <style>
@@ -12,15 +12,15 @@
       font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
-      --bg: #111312;
-      --surface: #1b1e1c;
-      --surface-raised: #222623;
-      --line: #303632;
-      --text: #f0eee7;
-      --muted: #9c9e96;
-      --accent: #d3a66d;
-      --accent-soft: #473b2b;
-      --danger: #e18d7d;
+      --bg: #000000;
+      --surface: #141518;
+      --surface-raised: #1f2024;
+      --line: #232428;
+      --text: #ffffff;
+      --muted: #a4a6ad;
+      --accent: #d2f53c;
+      --accent-soft: #272d12;
+      --danger: #ff8a75;
       --radius: 22px;
     }
 
@@ -30,9 +30,7 @@
       margin: 0;
       min-width: 300px;
       min-height: 100vh;
-      background:
-        radial-gradient(ellipse at 50% -18%, #34332b 0, transparent 48%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
     }
 
@@ -148,14 +146,14 @@
       display: grid;
       place-items: center;
       border-radius: 14px;
-      background: #292a24;
+      background: var(--surface-raised);
       color: var(--accent);
       font-size: 1.1rem;
     }
 
     .menu-label { font-size: 1.04rem; font-weight: 560; }
     .menu-hint { display: block; margin-top: 3px; color: var(--muted); font-size: 0.8rem; }
-    .chevron { color: #777a72; font-size: 1.3rem; }
+    .chevron { color: #84868f; font-size: 1.3rem; }
 
     .card {
       padding: 19px;
@@ -197,7 +195,7 @@
       padding: 12px 13px;
       border: 1px solid var(--line);
       border-radius: 13px;
-      background: #131614;
+      background: #0b0b0c;
       color: var(--text);
     }
 
@@ -207,7 +205,7 @@
       border: 1px solid transparent;
       border-radius: 13px;
       background: var(--accent);
-      color: #211b13;
+      color: #000000;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -220,8 +218,8 @@
     }
 
     .button.danger {
-      border-color: #583932;
-      background: #33211e;
+      border-color: #623b32;
+      background: #231713;
       color: var(--danger);
     }
 
@@ -234,7 +232,7 @@
       padding: 10px 12px;
       border: 1px solid var(--line);
       border-radius: 14px;
-      background: #171a18;
+      background: #0f1012;
       display: flex;
       align-items: center;
       gap: 11px;
@@ -268,8 +266,53 @@
       margin: 0 -16px -8px;
       border: 0;
       border-radius: 14px;
-      background: #080808;
+      background: #000000;
     }
+
+    .app.gym-mode {
+      width: 100%;
+      max-width: none;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      padding: max(8px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);
+      overflow: hidden;
+    }
+
+    .gym-mode .topline { flex: 0 0 30px; padding: 0 16px; }
+    .gym-mode header { display: flex; flex: 0 0 auto; align-items: center; gap: 14px; padding: 3px 16px 8px; }
+    .gym-mode header .back { margin: 0; padding: 7px 0; }
+    .gym-mode header .eyebrow { display: none; }
+    .gym-mode header h1 { margin: 0; font-size: 1.08rem; letter-spacing: -0.02em; line-height: 1.2; }
+    .gym-mode main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    .gym-mode footer { display: none; }
+    .gym-mode .gym-frame {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      flex: 1;
+      margin: 0;
+      border-radius: 0;
+    }
+
+    .drag-handle {
+      width: 30px;
+      height: 36px;
+      flex: 0 0 30px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .drag-handle:active { color: var(--accent); cursor: grabbing; }
+    .list-item.dragging { opacity: 0.45; }
+    .list-item.drop-target { border-color: var(--accent); }
 
     .icon-button {
       width: 36px;
@@ -293,7 +336,7 @@
       padding: 10px 15px;
       border-radius: 13px;
       background: var(--accent);
-      color: #211b13;
+      color: #000000;
       font-weight: 700;
       cursor: pointer;
     }
@@ -319,7 +362,7 @@
       overflow: hidden;
       margin-top: 15px;
       border-radius: 99px;
-      background: #303632;
+      background: var(--line);
     }
 
     .progress span {
@@ -332,7 +375,7 @@
 
     footer {
       padding-top: 23px;
-      color: #72766e;
+      color: #84868f;
       font-size: 0.78rem;
       text-align: center;
     }
@@ -347,9 +390,9 @@
       max-width: min(480px, calc(100vw - 36px));
       margin: auto;
       padding: 12px 16px;
-      border: 1px solid #474b42;
+      border: 1px solid #2a2b31;
       border-radius: 14px;
-      background: #292d29;
+      background: #141518;
       color: var(--text);
       box-shadow: 0 8px 30px #0008;
     }
@@ -393,9 +436,10 @@
     const DATABASE_NAME = "focus-library-v1";
     const GYM_DATABASE_NAME = "fitness_app";
     const BREAKFAST_IDEAS = ["Oats and fruit", "Eggs and toast", "Yoghurt and granola", "Toast and banana"];
+    const HOME_ROUTE = "home";
     const MENU = [
       { id: "music", icon: "♫", hint: "Your offline music" },
-      { id: "rundown", icon: "☷", hint: "A few things for today" },
+      { id: "rundown", label: "To Do List", icon: "☷", hint: "Your tasks for today" },
       { id: "breakfast", icon: "◒", hint: "Make the morning easy" },
       { id: "game", icon: "✳", hint: "A tiny number game" },
       { id: "gym", icon: "↗", hint: "Move at your own pace" },
@@ -403,13 +447,14 @@
       { id: "settings", icon: "⚙", hint: "Make Focus yours" }
     ];
 
+    const app = document.querySelector(".app");
     const header = document.querySelector("#header");
     const screen = document.querySelector("#screen");
     const audio = document.querySelector("#audio");
     const toast = document.querySelector("#toast");
     let data = loadData();
     let tracks = [];
-    let currentRoute = "home";
+    let currentRoute = data.lastRoute;
     let activeTrack = null;
     let activeObjectUrl = null;
     let noticeTimer;
@@ -423,6 +468,7 @@
         rundown: [],
         breakfasts: [],
         hideStatusBar: false,
+        lastRoute: HOME_ROUTE,
         currentTrackId: null
       };
     }
@@ -437,7 +483,10 @@
           ...parsed,
           rundown: Array.isArray(parsed.rundown) ? parsed.rundown : [],
           breakfasts: Array.isArray(parsed.breakfasts) ? parsed.breakfasts : [],
-          hideStatusBar: parsed.hideStatusBar === true
+          hideStatusBar: parsed.hideStatusBar === true,
+          lastRoute: parsed.lastRoute === HOME_ROUTE || MENU.some(item => item.id === parsed.lastRoute)
+            ? parsed.lastRoute
+            : HOME_ROUTE
         };
       } catch (error) {
         console.error("Could not read Focus data.", error);
@@ -492,7 +541,7 @@
       return `<nav class="menu" aria-label="Focus sections">
         ${MENU.map(item => `<button class="menu-item" type="button" data-route="${item.id}">
           <span class="icon" aria-hidden="true">${item.icon}</span>
-          <span><span class="menu-label">${item.id === "now-playing" ? "Now Playing" : titleCase(item.id)}</span>
+          <span><span class="menu-label">${item.label || (item.id === "now-playing" ? "Now Playing" : titleCase(item.id))}</span>
             <span class="menu-hint">${item.hint}</span></span>
           <span class="chevron" aria-hidden="true">›</span>
         </button>`).join("")}
@@ -504,18 +553,18 @@
     }
 
     function render() {
+      app.classList.toggle("gym-mode", currentRoute === "gym");
       const greeting = data.name.trim() ? `Good to see you, ${escapeHTML(data.name.trim())}.` : "A little space to be here.";
       if (currentRoute === "home") {
         header.innerHTML = `<div class="eyebrow">${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
-          <h1>${greeting}</h1>
-          <p class="subtitle">Choose a place to begin. No rush.</p>`;
+          <h1>${greeting}</h1>`;
         screen.innerHTML = menuMarkup();
         audio.hidden = true;
         return;
       }
 
       const item = MENU.find(entry => entry.id === currentRoute);
-      const title = item ? (item.id === "now-playing" ? "Now Playing" : titleCase(item.id)) : "Focus";
+      const title = item ? (item.label || (item.id === "now-playing" ? "Now Playing" : titleCase(item.id))) : "Focus";
       header.innerHTML = `<button class="back" type="button" data-route="home"><span aria-hidden="true">←</span> Home</button>
         <div class="eyebrow">FOCUS / ${escapeHTML(title)}</div><h1>${escapeHTML(title)}</h1>`;
       screen.innerHTML = renderRoute(currentRoute);
@@ -533,7 +582,7 @@
     function renderRoute(route) {
       switch (route) {
         case "music": return renderMusic();
-        case "rundown": return renderChecklist("rundown", "Add one thing at a time. Your list is saved on this device.", "e.g. Take a breath");
+        case "rundown": return renderChecklist("rundown", "Add tasks and drag them into your preferred order.", "e.g. Take a breath");
         case "breakfast": return renderBreakfast();
         case "gym": return renderGym();
         case "game": return renderGame();
@@ -551,7 +600,8 @@
             <input name="text" type="text" maxlength="90" placeholder="${placeholder}" aria-label="${placeholder}" required>
             <button class="button" type="submit">Add</button>
           </form>
-          ${entries.length ? `<ul class="list">${entries.map(entry => `<li class="list-item ${entry.done ? "done" : ""}">
+          ${entries.length ? `<ul class="list">${entries.map(entry => `<li class="list-item ${entry.done ? "done" : ""}" ${key === "rundown" ? `data-reorder-id="${escapeHTML(entry.id)}"` : ""}>
+            ${key === "rundown" ? `<button class="drag-handle" type="button" data-reorder-handle="${escapeHTML(entry.id)}" aria-label="Reorder ${escapeHTML(entry.text)}; use arrow keys or drag">⠿</button>` : ""}
             <input class="check" type="checkbox" data-toggle="${key}" data-id="${escapeHTML(entry.id)}" ${entry.done ? "checked" : ""} aria-label="Mark ${escapeHTML(entry.text)} ${entry.done ? "not done" : "done"}">
             <span class="item-text">${escapeHTML(entry.text)}</span>
             <button class="icon-button" type="button" data-remove="${key}" data-id="${escapeHTML(entry.id)}" aria-label="Remove ${escapeHTML(entry.text)}">×</button>
@@ -570,10 +620,7 @@
     }
 
     function renderGym() {
-      return `<section class="card gym-card">
-          <p class="muted">Workout plans and logs are saved on this device.</p>
-          <iframe class="gym-frame" src="gym/index.html" title="Reps gym tracker"></iframe>
-        </section>`;
+      return `<iframe class="gym-frame" src="gym/index.html" title="Reps gym tracker"></iframe>`;
     }
 
     function renderMusic() {
@@ -771,6 +818,57 @@
       render();
     }
 
+    function moveRundownEntry(id, insertionIndex) {
+      const sourceIndex = data.rundown.findIndex(entry => entry.id === id);
+      if (sourceIndex < 0) return false;
+      const destinationIndex = Math.max(0, Math.min(insertionIndex, data.rundown.length - 1));
+      if (sourceIndex === destinationIndex) return false;
+      const [entry] = data.rundown.splice(sourceIndex, 1);
+      data.rundown.splice(destinationIndex, 0, entry);
+      saveData();
+      render();
+      return true;
+    }
+
+    function clearRundownDragStyles() {
+      screen.querySelectorAll(".dragging, .drop-target").forEach(row => {
+        row.classList.remove("dragging", "drop-target");
+      });
+    }
+
+    function finishRundownDrag(event) {
+      if (!activeReorder || event.pointerId !== activeReorder.pointerId) return;
+      const sourceId = activeReorder.id;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-reorder-id]");
+      let insertionIndex = null;
+      if (target && target.dataset.reorderId !== sourceId) {
+        const sourceIndex = data.rundown.findIndex(entry => entry.id === sourceId);
+        const targetIndex = data.rundown.findIndex(entry => entry.id === target.dataset.reorderId);
+        const afterTarget = event.clientY > target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2;
+        insertionIndex = targetIndex + (afterTarget ? 1 : 0);
+        if (sourceIndex < insertionIndex) insertionIndex--;
+      }
+      activeReorder = null;
+      clearRundownDragStyles();
+      if (insertionIndex !== null) moveRundownEntry(sourceId, insertionIndex);
+    }
+
+    let activeReorder = null;
+
+    window.focusHandleSystemBack = function () {
+      if (currentRoute === "gym") {
+        const gymFrame = screen.querySelector(".gym-frame");
+        const handleGymBack = gymFrame?.contentWindow?.repsHandleBack;
+        if (typeof handleGymBack === "function" && handleGymBack()) return true;
+      }
+      if (currentRoute === HOME_ROUTE) return false;
+      currentRoute = HOME_ROUTE;
+      data.lastRoute = HOME_ROUTE;
+      saveData();
+      render();
+      return true;
+    };
+
     function handleFormSubmit(event) {
       const form = event.target.closest("form[data-form]");
       if (!form) return;
@@ -792,7 +890,11 @@
     function handleClick(event) {
       const routeButton = event.target.closest("[data-route]");
       if (routeButton) {
-        currentRoute = routeButton.dataset.route;
+        const route = routeButton.dataset.route;
+        if (route !== HOME_ROUTE && !MENU.some(item => item.id === route)) return;
+        currentRoute = route;
+        data.lastRoute = route;
+        saveData();
         render();
         screen.focus({ preventScroll: true });
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -888,7 +990,7 @@
       await databaseRequest("readwrite", store => store.clear());
       await deleteDatabase(GYM_DATABASE_NAME);
       await loadTracks();
-      currentRoute = "home";
+      currentRoute = HOME_ROUTE;
       render();
       showToast("Your local Focus and gym data was cleared.");
     }
@@ -905,6 +1007,37 @@
     screen.addEventListener("submit", handleFormSubmit);
     screen.addEventListener("click", handleClick);
     header.addEventListener("click", handleClick);
+    screen.addEventListener("pointerdown", event => {
+      const handle = event.target.closest("[data-reorder-handle]");
+      const row = handle && handle.closest("[data-reorder-id]");
+      if (!handle || !row) return;
+      event.preventDefault();
+      activeReorder = { id: handle.dataset.reorderHandle, pointerId: event.pointerId };
+      row.classList.add("dragging");
+      handle.setPointerCapture(event.pointerId);
+    });
+    screen.addEventListener("pointermove", event => {
+      if (!activeReorder || event.pointerId !== activeReorder.pointerId) return;
+      screen.querySelectorAll(".drop-target").forEach(row => row.classList.remove("drop-target"));
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-reorder-id]");
+      if (target && target.dataset.reorderId !== activeReorder.id) target.classList.add("drop-target");
+    });
+    screen.addEventListener("pointerup", finishRundownDrag);
+    screen.addEventListener("pointercancel", () => {
+      activeReorder = null;
+      clearRundownDragStyles();
+    });
+    screen.addEventListener("keydown", event => {
+      const handle = event.target.closest("[data-reorder-handle]");
+      if (!handle || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const sourceIndex = data.rundown.findIndex(entry => entry.id === handle.dataset.reorderHandle);
+      const destinationIndex = sourceIndex + (event.key === "ArrowUp" ? -1 : 1);
+      if (sourceIndex < 0 || destinationIndex < 0 || destinationIndex >= data.rundown.length) return;
+      event.preventDefault();
+      const id = handle.dataset.reorderHandle;
+      moveRundownEntry(id, destinationIndex);
+      [...screen.querySelectorAll("[data-reorder-handle]")].find(button => button.dataset.reorderHandle === id)?.focus();
+    });
     screen.addEventListener("change", event => {
       const setting = event.target.closest("[data-setting]");
       if (setting && setting.dataset.setting === "hideStatusBar") {

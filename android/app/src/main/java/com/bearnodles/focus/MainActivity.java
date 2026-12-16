@@ -12,12 +12,50 @@ import com.getcapacitor.BridgeActivity;
 
 @SuppressLint("JavascriptInterface")
 public class MainActivity extends BridgeActivity {
+    private static final String STATUS_BAR_HIDDEN = "status_bar_hidden";
+    private boolean backPressPending;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         getBridge().getWebView().addJavascriptInterface(new FocusNativeBridge(), "FocusNative");
+        applyStatusBarHidden(getPreferences(Context.MODE_PRIVATE).getBoolean(STATUS_BAR_HIDDEN, false));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyStatusBarHidden(getPreferences(Context.MODE_PRIVATE).getBoolean(STATUS_BAR_HIDDEN, false));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (backPressPending) return;
+        if (getBridge() == null) {
+            super.onBackPressed();
+            return;
+        }
+        backPressPending = true;
+        getBridge().getWebView().evaluateJavascript(
+                "window.focusHandleSystemBack ? window.focusHandleSystemBack() : false",
+                result -> {
+                    backPressPending = false;
+                    if (!"true".equals(result)) MainActivity.super.onBackPressed();
+                });
+    }
+
+    private void applyStatusBarHidden(boolean hidden) {
+        WindowInsetsControllerCompat controller =
+                new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (hidden) {
+            controller.hide(WindowInsetsCompat.Type.statusBars());
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars());
+        }
     }
 
     private final class FocusNativeBridge {
@@ -31,17 +69,8 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setStatusBarHidden(boolean hidden) {
-            runOnUiThread(() -> {
-                WindowInsetsControllerCompat controller =
-                        new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-                controller.setSystemBarsBehavior(
-                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                if (hidden) {
-                    controller.hide(WindowInsetsCompat.Type.statusBars());
-                } else {
-                    controller.show(WindowInsetsCompat.Type.statusBars());
-                }
-            });
+            getPreferences(Context.MODE_PRIVATE).edit().putBoolean(STATUS_BAR_HIDDEN, hidden).apply();
+            runOnUiThread(() -> applyStatusBarHidden(hidden));
         }
     }
 }
