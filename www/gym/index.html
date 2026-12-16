@@ -709,7 +709,9 @@
       position: absolute; inset: 0 0 0 auto; width: 82px;
       display: flex; align-items: center; justify-content: center;
       background: var(--danger); color: #000; font-size: 14px; font-weight: 650;
+      visibility: hidden;
     }
+    .set-swipe-wrap.is-swiping .set-delete-bg { visibility: visible; }
     .set-swipe-wrap.is-focus { margin: 6px -8px; border-radius: 22px; }
     .session .set-swipe-wrap.is-focus .set-row.focus { margin: 0; }
     .session .set-swipe-wrap.is-placeholder .set-row {

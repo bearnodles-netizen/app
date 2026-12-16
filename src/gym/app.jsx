@@ -2445,6 +2445,7 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
       if (dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         clearTimeout(gesture.timer);
         gesture.mode = 'swipe';
+        gesture.wrapper.classList.add('is-swiping');
         setsRef.current.setPointerCapture?.(gesture.pointerId);
       } else if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
         clearTimeout(gesture.timer);
@@ -2493,12 +2494,14 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
         gesture.row.style.opacity = '0';
         deleteTimer.current = setTimeout(() => {
           deleteTimer.current = null;
+          gesture.wrapper.classList.remove('is-swiping');
           deleteSet(gesture.setIndex);
         }, 150);
         return;
       }
     }
 
+    gesture.wrapper.classList.remove('is-swiping');
     gesture.row.style.transition = 'transform 150ms ease';
     gesture.row.style.transform = '';
     setTimeout(() => {
