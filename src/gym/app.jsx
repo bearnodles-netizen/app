@@ -2595,6 +2595,7 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
           event.stopPropagation();
         }}>
         {(dragOrder || ex.sets.map((_, setIndex) => setIndex)).map((j, displayIndex) => {
+          const st = ex.sets[j];
           const sug = suggestFor(j, ex, planEx, last, timed, ease);
           const lastSet = last ? last.sets[j] : null;
           const placeholder = setGesture.current?.mode === 'drag' && setGesture.current.setIndex === j;
@@ -3207,11 +3208,43 @@ function BodyGraphCard({ entries, goals, onAddGoal, onDeleteGoal }) {
 function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
   const [compare, setCompare] = useState(false);
   const [selected, setSelected] = useState([]);
+  const [viewingIndex, setViewingIndex] = useState(null);
   const fileRef = useRef();
+  const touchStartX = useRef(null);
   const sorted = [...photos].sort((a, b) => a.date.localeCompare(b.date));
+  const gallery = [...sorted].reverse();
   const left  = compare ? sorted.find(p => p.id === selected[0]) : sorted[0];
   const right = compare ? sorted.find(p => p.id === selected[1]) : sorted[sorted.length - 1];
   const tap = id => compare && setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= 2 ? [prev[1], id] : [...prev, id]);
+  function moveViewer(delta) {
+    setViewingIndex(index => index === null ? null : (index + delta + gallery.length) % gallery.length);
+  }
+  useEffect(() => {
+    if (viewingIndex === null) return;
+    const close = () => setViewingIndex(null);
+    const onKeyDown = event => {
+      if (event.key === 'Escape') close();
+      else if (event.key === 'ArrowLeft') moveViewer(-1);
+      else if (event.key === 'ArrowRight') moveViewer(1);
+    };
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    sheetBackHandlers.push(close);
+    return () => {
+      document.body.style.overflow = oldOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      const index = sheetBackHandlers.lastIndexOf(close);
+      if (index >= 0) sheetBackHandlers.splice(index, 1);
+    };
+  }, [viewingIndex]);
+  function finishSwipe(event) {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    if (viewingIndex === null || startX === null) return;
+    const delta = event.changedTouches[0].clientX - startX;
+    if (Math.abs(delta) > 48) moveViewer(delta < 0 ? 1 : -1);
+  }
   return (
     <div className="card">
       <div className="label-row">
@@ -3235,7 +3268,7 @@ function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
         <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}><IconPlus/> Add photo</button>
         <div className="photo-grid">
           {[...sorted].reverse().map(p => (
-            <div key={p.id} className={`photo${compare && selected.includes(p.id) ? ' sel' : ''}`} onClick={() => tap(p.id)}>
+            <div key={p.id} className={`photo${compare && selected.includes(p.id) ? ' sel' : ''}`} onClick={() => compare ? tap(p.id) : setViewingIndex(gallery.findIndex(photo => photo.id === p.id))}>
               <img src={p.dataUrl} alt=""/>
               <div className="d">{fmtShort(p.date)}</div>
               {!compare && <button className="x" onClick={e => { e.stopPropagation(); onDelete(p.id); }} aria-label="Delete photo"><IconX size={14}/></button>}
@@ -3244,6 +3277,18 @@ function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
         </div>
         <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; if (f) onUpload(f); e.target.value = ''; }}/>
       </div>
+      {viewingIndex !== null && gallery[viewingIndex] && (
+        <div className="photo-viewer" role="dialog" aria-modal="true" aria-label="Progress photo gallery"
+          onClick={event => { if (event.target === event.currentTarget) setViewingIndex(null); }}
+          onTouchStart={event => { touchStartX.current = event.touches[0].clientX; }}
+          onTouchEnd={finishSwipe}>
+          <button className="photo-viewer-close" onClick={() => setViewingIndex(null)} aria-label="Close photo gallery"><IconX size={22}/></button>
+          {gallery.length > 1 && <button className="photo-viewer-nav prev" onClick={() => moveViewer(-1)} aria-label="Previous photo"><IconLeft size={22}/></button>}
+          <img className="photo-viewer-image" src={gallery[viewingIndex].dataUrl} alt={`Progress photo, ${fmtShort(gallery[viewingIndex].date)}`}/>
+          {gallery.length > 1 && <button className="photo-viewer-nav next" onClick={() => moveViewer(1)} aria-label="Next photo"><IconRight size={22}/></button>}
+          <div className="photo-viewer-caption">{fmtShort(gallery[viewingIndex].date)}<small>{viewingIndex + 1} of {gallery.length}</small></div>
+        </div>
+      )}
     </div>
   );
 }

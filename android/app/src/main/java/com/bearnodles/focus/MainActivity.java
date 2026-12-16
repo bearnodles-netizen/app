@@ -1,11 +1,14 @@
 package com.bearnodles.focus;
 
 import android.annotation.SuppressLint;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
@@ -16,6 +19,9 @@ import com.getcapacitor.BridgeActivity;
 @SuppressLint("JavascriptInterface")
 public class MainActivity extends BridgeActivity {
     private static final String STATUS_BAR_HIDDEN = "status_bar_hidden";
+    private static final String LAUNCHER_ICON = "launcher_icon";
+    private static final String ICON_ORIGINAL = "original";
+    private static final String ICON_BLACK_BLUE = "blackBlue";
     private boolean backPressPending;
 
     @Override
@@ -74,6 +80,44 @@ public class MainActivity extends BridgeActivity {
         public void setStatusBarHidden(boolean hidden) {
             getPreferences(Context.MODE_PRIVATE).edit().putBoolean(STATUS_BAR_HIDDEN, hidden).apply();
             runOnUiThread(() -> applyStatusBarHidden(hidden));
+        }
+
+        @JavascriptInterface
+        public String getLauncherIcon() {
+            return getPreferences(Context.MODE_PRIVATE).getString(LAUNCHER_ICON, ICON_ORIGINAL);
+        }
+
+        @JavascriptInterface
+        public boolean setLauncherIcon(String icon) {
+            String selectedAlias;
+            String otherAlias;
+            if (ICON_ORIGINAL.equals(icon)) {
+                selectedAlias = BuildConfig.APPLICATION_ID + ".LauncherIconOriginal";
+                otherAlias = BuildConfig.APPLICATION_ID + ".LauncherIconBlackBlue";
+            } else if (ICON_BLACK_BLUE.equals(icon)) {
+                selectedAlias = BuildConfig.APPLICATION_ID + ".LauncherIconBlackBlue";
+                otherAlias = BuildConfig.APPLICATION_ID + ".LauncherIconOriginal";
+            } else {
+                Log.w("Focus", "Ignoring unknown launcher icon selection.");
+                return false;
+            }
+
+            PackageManager packageManager = getPackageManager();
+            try {
+                packageManager.setComponentEnabledSetting(
+                        new ComponentName(MainActivity.this, selectedAlias),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP);
+                packageManager.setComponentEnabledSetting(
+                        new ComponentName(MainActivity.this, otherAlias),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP);
+                getPreferences(Context.MODE_PRIVATE).edit().putString(LAUNCHER_ICON, icon).apply();
+                return true;
+            } catch (IllegalArgumentException | SecurityException error) {
+                Log.e("Focus", "Could not change the launcher icon.", error);
+                return false;
+            }
         }
 
         @JavascriptInterface

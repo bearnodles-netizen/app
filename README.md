@@ -52,6 +52,10 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
   [`www/gym/`](www/gym/).
 - In a workout, swipe a set row left to delete it; hold its numbered handle to
   drag it into a new order.
+- The Home screen’s “This week” strip is a progress summary, not a selector;
+  the session rows on Train open that session’s editor.
+- Tap a progress photo to view it full-screen, then swipe or use the arrows to
+  browse the gallery.
 - Gym streaks now count consecutive weeks where every planned session is
   logged. Saved sessions update total visits automatically; you can add or
   remove past visits to include workouts from before using Focus.
@@ -68,6 +72,8 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The status-bar option is in Settings. Swipe down from the top edge to reveal
   the status bar temporarily when it is hidden; the setting is reapplied when
   you return to Focus.
+- Settings can switch the launcher icon between the original and a black-on-blue
+  design. Android saves the choice across app updates.
 - Settings also has a shortcut to Android's Home app settings, where you can
   choose Focus or another installed launcher as the default.
 
