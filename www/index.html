@@ -366,6 +366,29 @@
 
     .guess-grid .button { padding-inline: 5px; }
 
+    .wordle-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+    .wordle-mode.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .wordle-board { display: grid; gap: 5px; width: min(100%, 350px); margin: 18px auto; }
+    .wordle-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .wordle-tile {
+      display: grid; place-items: center; aspect-ratio: 1; border: 2px solid #3a3b40;
+      color: var(--text); font-size: clamp(1.25rem, 7vw, 1.8rem); font-weight: 750; text-transform: uppercase;
+    }
+    .wordle-tile.filled { border-color: #777980; }
+    .wordle-tile.correct, .wordle-key.correct { border-color: var(--accent); background: var(--accent); color: #080900; }
+    .wordle-tile.present, .wordle-key.present { border-color: #c4a943; background: #c4a943; color: #11100a; }
+    .wordle-tile.absent, .wordle-key.absent { border-color: #303136; background: #303136; color: #f3f3f4; }
+    .wordle-status { min-height: 24px; text-align: center; font-weight: 650; }
+    .wordle-keyboard { display: grid; gap: 6px; margin-top: 16px; }
+    .wordle-key-row { display: flex; justify-content: center; gap: 4px; }
+    .wordle-key {
+      min-width: 0; height: 48px; flex: 1; padding: 0 2px; border: 1px solid #4a4b50; border-radius: 8px;
+      background: #55565c; color: #fff; font-size: clamp(.72rem, 3.2vw, .9rem); font-weight: 700; text-transform: uppercase;
+      touch-action: manipulation;
+    }
+    .wordle-key.wide { flex: 1.55; font-size: .72rem; }
+    .wordle-key:disabled { opacity: .5; cursor: not-allowed; }
+
     .progress {
       height: 6px;
       overflow: hidden;
@@ -438,6 +461,7 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="wordle.js"></script>
   <script>
     "use strict";
 
@@ -450,7 +474,7 @@
       { id: "music", icon: "♫", hint: "Your offline music" },
       { id: "rundown", label: "To Do List", icon: "☷", hint: "Your tasks for today" },
       { id: "breakfast", icon: "◒", hint: "Make the morning easy" },
-      { id: "game", icon: "✳", hint: "A tiny number game" },
+      { id: "game", label: "Wordle", icon: "✳", hint: "A five-letter word game" },
       { id: "gym", icon: "↗", hint: "Move at your own pace" },
       { id: "settings", icon: "⚙", hint: "Make Focus yours" }
     ];
@@ -466,8 +490,11 @@
     let activeTrack = null;
     let activeObjectUrl = null;
     let noticeTimer;
-    let gameTarget = randomNumber();
-    let gameAttempts = 0;
+    const WORDLE_STORAGE_KEY = "focus-wordle-v1";
+    const WORDLE_MODE_KEY = "focus-wordle-mode-v1";
+    let wordleGames = loadWordleGames();
+    let wordleMode = loadWordleMode();
+    let wordleNotice = "";
     let storageWarningShown = false;
 
     function makeDefaultData() {
@@ -534,8 +561,106 @@
       return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     }
 
-    function randomNumber() {
-      return Math.floor(Math.random() * 10) + 1;
+    function loadWordleGames() {
+      let saved = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(WORDLE_STORAGE_KEY) || "{}") || {};
+      } catch (error) {
+        console.error("Could not read saved Wordle games.", error);
+        setTimeout(() => showToast("Saved Wordle progress couldn't be read; a new game was started."), 0);
+      }
+      const date = new Date();
+      return {
+        daily: FocusWordle.isValidGame(saved.daily, "daily", date)
+          ? saved.daily
+          : FocusWordle.createGame("daily", { date }),
+        practice: FocusWordle.isValidGame(saved.practice, "practice")
+          ? saved.practice
+          : FocusWordle.createGame("practice")
+      };
+    }
+
+    function loadWordleMode() {
+      try {
+        return localStorage.getItem(WORDLE_MODE_KEY) === "practice" ? "practice" : "daily";
+      } catch (error) {
+        console.error("Could not read the saved Wordle mode.", error);
+        return "daily";
+      }
+    }
+
+    function saveWordleGames() {
+      try {
+        localStorage.setItem(WORDLE_STORAGE_KEY, JSON.stringify(wordleGames));
+        return true;
+      } catch (error) {
+        console.error("Could not save Wordle progress.", error);
+        showToast("Couldn't save Wordle progress on this device.");
+        return false;
+      }
+    }
+
+    function saveWordleMode() {
+      try {
+        localStorage.setItem(WORDLE_MODE_KEY, wordleMode);
+      } catch (error) {
+        console.error("Could not save the selected Wordle mode.", error);
+        showToast("Couldn't save your Wordle mode.");
+      }
+    }
+
+    function ensureWordleGame(mode) {
+      if (FocusWordle.isValidGame(wordleGames[mode], mode, new Date())) return wordleGames[mode];
+      wordleGames[mode] = FocusWordle.createGame(mode);
+      saveWordleGames();
+      return wordleGames[mode];
+    }
+
+    function setWordleMode(mode) {
+      if (!["daily", "practice"].includes(mode) || mode === wordleMode) return;
+      wordleMode = mode;
+      wordleNotice = "";
+      ensureWordleGame(mode);
+      saveWordleMode();
+      render();
+      screen.focus({ preventScroll: true });
+    }
+
+    function handleWordleInput(key) {
+      const game = ensureWordleGame(wordleMode);
+      if (game.status !== "playing") return;
+      wordleNotice = "";
+      let updated = game;
+      if (key === "enter") {
+        const result = FocusWordle.submitGuess(game);
+        if (!result.ok) {
+          wordleNotice = result.reason === "incomplete"
+            ? "Enter five letters first."
+            : result.reason === "invalid" ? "That word isn't in this game's word list." : "";
+        } else {
+          updated = result.game;
+        }
+      } else if (key === "backspace") {
+        updated = FocusWordle.removeLetter(game);
+      } else {
+        updated = FocusWordle.addLetter(game, key);
+      }
+      if (updated === game && !wordleNotice) return;
+      wordleGames[wordleMode] = updated;
+      if (updated !== game) saveWordleGames();
+      render();
+      screen.focus({ preventScroll: true });
+    }
+
+    function handleWordleKeydown(event) {
+      if (currentRoute !== "game" || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+      if (event.target.closest?.("button, a, input, textarea, select")) return;
+      const key = event.key === "Enter" ? "enter"
+        : event.key === "Backspace" ? "backspace"
+          : /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : null;
+      if (!key) return;
+      event.preventDefault();
+      handleWordleInput(key);
     }
 
     function updateClock() {
@@ -641,13 +766,39 @@
     }
 
     function renderGame() {
+      const game = ensureWordleGame(wordleMode);
+      const feedback = game.guesses.map(guess => FocusWordle.scoreGuess(game.answer, guess));
+      const keyboard = FocusWordle.keyboardStates(game);
+      const currentGuess = game.status === "playing" ? game.current : "";
+      const status = wordleNotice || (game.status === "won"
+        ? `Solved in ${game.guesses.length} ${game.guesses.length === 1 ? "guess" : "guesses"}!`
+        : game.status === "lost" ? `The word was ${game.answer.toUpperCase()}.` : `${game.guesses.length} of ${FocusWordle.maxGuesses} guesses used.`);
+      const rows = Array.from({ length: FocusWordle.maxGuesses }, (_, rowIndex) => {
+        const guess = game.guesses[rowIndex] || (rowIndex === game.guesses.length ? currentGuess : "");
+        const marks = feedback[rowIndex] || [];
+        return `<div class="wordle-row" role="row">${Array.from({ length: 5 }, (_, column) => {
+          const letter = guess[column] || "";
+          const state = marks[column] || "";
+          const label = letter ? `${letter.toUpperCase()}${state ? `, ${state}` : ""}` : "empty";
+          return `<div class="wordle-tile ${state}${letter ? " filled" : ""}" role="gridcell" aria-label="${label}">${letter}</div>`;
+        }).join("")}</div>`;
+      }).join("");
+      const keyRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
       return `<section class="card">
-        <h2>Find the number</h2>
-        <p class="muted" id="game-message">Pick a number from 1 to 10. Just a little break.</p>
-        <div class="guess-grid">${Array.from({ length: 10 }, (_, index) => index + 1).map(number =>
-          `<button class="button secondary" type="button" data-guess="${number}" ${gameTarget === 0 ? "disabled" : ""}>${number}</button>`
-        ).join("")}</div>
-        <button class="button" type="button" data-action="new-game" style="margin-top:16px">New game</button>
+        <h2>${wordleMode === "daily" ? "Daily word" : "Practice word"}</h2>
+        <p class="muted">Guess the five-letter word in six tries. Green is the right letter in the right place; gold is in the word somewhere else.</p>
+        <div class="wordle-modes" role="group" aria-label="Word game mode">
+          <button class="button secondary wordle-mode${wordleMode === "daily" ? " active" : ""}" type="button" data-wordle-mode="daily" aria-pressed="${wordleMode === "daily"}">Daily</button>
+          <button class="button secondary wordle-mode${wordleMode === "practice" ? " active" : ""}" type="button" data-wordle-mode="practice" aria-pressed="${wordleMode === "practice"}">Practice</button>
+        </div>
+        <div class="wordle-board" role="grid" aria-label="Six rows of five letter tiles">${rows}</div>
+        <p class="wordle-status" role="status" aria-live="polite">${status}</p>
+        <div class="wordle-keyboard" aria-label="On-screen keyboard">
+          ${keyRows.map((row, rowIndex) => `<div class="wordle-key-row">${rowIndex === 2 ? `<button class="wordle-key wide" type="button" data-wordle-key="enter" ${game.status !== "playing" ? "disabled" : ""}>Enter</button>` : ""}
+            ${[...row].map(letter => `<button class="wordle-key ${keyboard[letter] || ""}" type="button" data-wordle-key="${letter}" aria-label="${letter.toUpperCase()}" ${game.status !== "playing" ? "disabled" : ""}>${letter}</button>`).join("")}
+            ${rowIndex === 2 ? `<button class="wordle-key wide" type="button" data-wordle-key="backspace" aria-label="Delete letter" ${game.status !== "playing" ? "disabled" : ""}>⌫</button>` : ""}</div>`).join("")}
+        </div>
+        ${wordleMode === "practice" ? `<button class="button secondary" type="button" data-action="new-practice" style="width:100%;margin-top:16px">New practice game</button>` : `<p class="muted" style="margin-top:15px;text-align:center;font-size:.84rem">Daily progress saves on this device. Practice can be replayed any time.</p>`}
       </section>`;
     }
 
@@ -943,27 +1094,28 @@
         return;
       }
 
-      const guessButton = event.target.closest("[data-guess]");
-      if (guessButton) {
-        gameAttempts++;
-        const guess = Number(guessButton.dataset.guess);
-        const message = guess === gameTarget
-          ? `That's it! You got it in ${gameAttempts} ${gameAttempts === 1 ? "try" : "tries"}.`
-          : guess < gameTarget ? "A little higher." : "A little lower.";
-        document.querySelector("#game-message").textContent = message;
-        if (guess === gameTarget) {
-          gameTarget = 0;
-          screen.querySelectorAll("[data-guess]").forEach(button => { button.disabled = true; });
-        }
+      const wordleModeButton = event.target.closest("[data-wordle-mode]");
+      if (wordleModeButton) {
+        setWordleMode(wordleModeButton.dataset.wordleMode);
+        return;
+      }
+
+      const wordleKeyButton = event.target.closest("[data-wordle-key]");
+      if (wordleKeyButton) {
+        handleWordleInput(wordleKeyButton.dataset.wordleKey);
         return;
       }
 
       const actionButton = event.target.closest("[data-action]");
       const action = actionButton ? actionButton.dataset.action : null;
-      if (action === "new-game") {
-        gameTarget = randomNumber();
-        gameAttempts = 0;
+      if (action === "new-practice") {
+        wordleMode = "practice";
+        wordleGames.practice = FocusWordle.createGame("practice");
+        wordleNotice = "";
+        saveWordleMode();
+        saveWordleGames();
         render();
+        screen.focus({ preventScroll: true });
       } else if (action === "choose-launcher") {
         const bridge = window.FocusNative;
         if (!bridge || typeof bridge.openHomeSettings !== "function") {
@@ -988,6 +1140,8 @@
 
     async function clearAllData() {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(WORDLE_STORAGE_KEY);
+      localStorage.removeItem(WORDLE_MODE_KEY);
       for (const key of Object.keys(localStorage)) {
         if (key.startsWith("fitness_")) localStorage.removeItem(key);
       }
@@ -1017,6 +1171,7 @@
 
     screen.addEventListener("submit", handleFormSubmit);
     screen.addEventListener("click", handleClick);
+    document.addEventListener("keydown", handleWordleKeydown);
     header.addEventListener("click", handleClick);
     screen.addEventListener("pointerdown", event => {
       const handle = event.target.closest("[data-reorder-handle]");

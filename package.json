@@ -1,6 +1,6 @@
 {
   "name": "focus",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "private": true,
   "description": "A calm, offline-first home screen for Android",
   "scripts": {
@@ -8,6 +8,7 @@
     "android:sync": "npm run gym:build && cap sync android",
     "gym:build": "node scripts/build-gym.js",
     "gym:test-session": "node scripts/test-gym-session-render.js",
+    "wordle:test": "node scripts/test-wordle.js",
     "android:build": "cd android && ./gradlew assembleDebug"
   },
   "dependencies": {

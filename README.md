@@ -64,6 +64,8 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - Gym streaks now count consecutive weeks where every planned session is
   logged. Saved sessions update total visits automatically; you can add or
   remove past visits to include workouts from before using Focus.
+- Wordle offers an offline daily puzzle and a replayable practice mode. Both
+  modes save progress on this device.
 - The To Do List reorders live as you drag a task's handle; the up/down arrow
   keys also work when a handle is focused.
 - Android Back steps through Gym's open sheets and screens before returning
