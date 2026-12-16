@@ -104,20 +104,29 @@ function deletePhotoById(id) {
 }
 
 function compressImage(file, maxPx = 1080, quality = 0.82) {
-  return new Promise(res => {
+  return new Promise((res, rej) => {
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
+      img.onerror = () => rej(new Error('Could not decode the selected image.'));
       img.onload = () => {
-        const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width  = Math.round(img.width  * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        res(canvas.toDataURL('image/jpeg', quality));
+        try {
+          const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width  = Math.round(img.width  * scale);
+          canvas.height = Math.round(img.height * scale);
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Could not prepare the image.');
+          context.drawImage(img, 0, 0, canvas.width, canvas.height);
+          res(canvas.toDataURL('image/jpeg', quality));
+        } catch (error) {
+          rej(error);
+        }
       };
       img.src = ev.target.result;
     };
+    reader.onerror = () => rej(reader.error || new Error('Could not read the selected image.'));
+    reader.onabort = () => rej(new Error('Reading the selected image was cancelled.'));
     reader.readAsDataURL(file);
   });
 }
@@ -3222,41 +3231,128 @@ function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
   const [compare, setCompare] = useState(false);
   const [selected, setSelected] = useState([]);
   const [viewingIndex, setViewingIndex] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [uploading, setUploading] = useState(false);
   const fileRef = useRef();
-  const touchStartX = useRef(null);
+  const viewerRef = useRef(null);
+  const imageRef = useRef(null);
+  const touchGesture = useRef(null);
+  const zoomRef = useRef(1);
   const sorted = [...photos].sort((a, b) => a.date.localeCompare(b.date));
   const gallery = [...sorted].reverse();
   const left  = compare ? sorted.find(p => p.id === selected[0]) : sorted[0];
   const right = compare ? sorted.find(p => p.id === selected[1]) : sorted[sorted.length - 1];
   const tap = id => compare && setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= 2 ? [prev[1], id] : [...prev, id]);
+  function resetZoom() {
+    zoomRef.current = 1;
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    touchGesture.current = null;
+  }
+  function closeViewer() {
+    setViewingIndex(null);
+    resetZoom();
+  }
   function moveViewer(delta) {
     setViewingIndex(index => index === null ? null : (index + delta + gallery.length) % gallery.length);
+    resetZoom();
+  }
+  function clampPan(x, y, scale) {
+    const viewer = viewerRef.current, image = imageRef.current;
+    if (!viewer || !image) return { x, y };
+    const width = Math.max(0, viewer.clientWidth - 116);
+    const height = Math.max(0, viewer.clientHeight - 148);
+    const maxX = Math.max(0, (image.offsetWidth * scale - width) / 2);
+    const maxY = Math.max(0, (image.offsetHeight * scale - height) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  }
+  function setZoomLevel(value) {
+    const next = Math.max(1, Math.min(4, value));
+    zoomRef.current = next;
+    setZoom(next);
+    setPan(current => next === 1 ? { x: 0, y: 0 } : clampPan(current.x, current.y, next));
+  }
+  function startViewerTouch(event) {
+    if (event.touches.length >= 2) {
+      const [a, b] = event.touches;
+      touchGesture.current = {
+        mode: 'pinch',
+        distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+        zoom: zoomRef.current,
+      };
+      return;
+    }
+    const touch = event.touches[0];
+    if (zoomRef.current > 1) {
+      touchGesture.current = { mode: 'pan', x: touch.clientX, y: touch.clientY, pan };
+    } else {
+      touchGesture.current = { mode: 'swipe', x: touch.clientX };
+    }
+  }
+  function moveViewerTouch(event) {
+    const gesture = touchGesture.current;
+    if (gesture?.mode === 'pinch' && event.touches.length >= 2) {
+      event.preventDefault();
+      const [a, b] = event.touches;
+      const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      setZoomLevel(gesture.zoom * distance / Math.max(1, gesture.distance));
+    } else if (gesture?.mode === 'pan' && event.touches.length === 1) {
+      event.preventDefault();
+      const touch = event.touches[0];
+      setPan(clampPan(
+        gesture.pan.x + touch.clientX - gesture.x,
+        gesture.pan.y + touch.clientY - gesture.y,
+        zoom,
+      ));
+    }
+  }
+  function endViewerTouch(event) {
+    const gesture = touchGesture.current;
+    if (event.touches.length === 1) {
+      const touch = event.touches[0];
+      touchGesture.current = zoomRef.current > 1
+        ? { mode: 'pan', x: touch.clientX, y: touch.clientY, pan }
+        : { mode: 'swipe', x: touch.clientX };
+      return;
+    }
+    if (event.touches.length === 0) {
+      if (gesture?.mode === 'swipe' && zoomRef.current === 1) {
+        const delta = event.changedTouches[0].clientX - gesture.x;
+        if (Math.abs(delta) > 48) moveViewer(delta < 0 ? 1 : -1);
+      }
+      touchGesture.current = null;
+    }
   }
   useEffect(() => {
     if (viewingIndex === null) return;
-    const close = () => setViewingIndex(null);
     const onKeyDown = event => {
-      if (event.key === 'Escape') close();
+      if (event.key === 'Escape') closeViewer();
       else if (event.key === 'ArrowLeft') moveViewer(-1);
       else if (event.key === 'ArrowRight') moveViewer(1);
     };
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    sheetBackHandlers.push(close);
+    sheetBackHandlers.push(closeViewer);
     return () => {
       document.body.style.overflow = oldOverflow;
       window.removeEventListener('keydown', onKeyDown);
-      const index = sheetBackHandlers.lastIndexOf(close);
+      const index = sheetBackHandlers.lastIndexOf(closeViewer);
       if (index >= 0) sheetBackHandlers.splice(index, 1);
     };
   }, [viewingIndex]);
-  function finishSwipe(event) {
-    const startX = touchStartX.current;
-    touchStartX.current = null;
-    if (viewingIndex === null || startX === null) return;
-    const delta = event.changedTouches[0].clientX - startX;
-    if (Math.abs(delta) > 48) moveViewer(delta < 0 ? 1 : -1);
+  async function addPhotos(files) {
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      await onUpload(files);
+    } finally {
+      setUploading(false);
+    }
   }
   return (
     <div className="card">
@@ -3268,7 +3364,7 @@ function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
         {sorted.length >= 2 && (
           <>
             <div className="label-row" style={{ marginTop: 4 }}>
-              <span className="muted" style={{ fontSize: 14 }}>{compare ? (selected.length === 2 ? 'Comparing' : 'Tap two photos') : 'First and latest'}</span>
+              <span className="muted" style={{ fontSize: 14 }}>{compare ? (selected.length === 2 ? 'Comparing selected photos' : 'Tap two photos below') : 'First and latest side by side'}</span>
               <button className="link-btn" style={{ padding: 0 }} onClick={() => { setCompare(!compare); setSelected(compare ? [] : [sorted[0].id, sorted[sorted.length - 1].id]); }}>{compare ? 'Done' : 'Compare'}</button>
             </div>
             {left && right && <div className="compare" style={{ marginBottom: 12 }}>
@@ -3278,26 +3374,35 @@ function PhotoCard({ photos, prefs, onToggle, onUpload, onDelete }) {
           </>
         )}
         {!sorted.length && <p className="muted" style={{ fontSize: 15, marginBottom: 12 }}>Add a photo now and you’ll have something to compare against in a month.</p>}
-        <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}><IconPlus/> Add photo</button>
+        <button className="btn btn-secondary" disabled={uploading} onClick={() => fileRef.current?.click()}><IconPlus/> {uploading ? 'Adding photos…' : 'Add photos'}</button>
         <div className="photo-grid">
           {[...sorted].reverse().map(p => (
-            <div key={p.id} className={`photo${compare && selected.includes(p.id) ? ' sel' : ''}`} onClick={() => compare ? tap(p.id) : setViewingIndex(gallery.findIndex(photo => photo.id === p.id))}>
+            <div key={p.id} className={`photo${compare && selected.includes(p.id) ? ' sel' : ''}`} onClick={() => {
+              if (compare) tap(p.id);
+              else { resetZoom(); setViewingIndex(gallery.findIndex(photo => photo.id === p.id)); }
+            }}>
               <img src={p.dataUrl} alt=""/>
               <div className="d">{fmtShort(p.date)}</div>
               {!compare && <button className="x" onClick={e => { e.stopPropagation(); onDelete(p.id); }} aria-label="Delete photo"><IconX size={14}/></button>}
             </div>
           ))}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files[0]; if (f) onUpload(f); e.target.value = ''; }}/>
+        <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { const files = Array.from(e.target.files || []); e.target.value = ''; addPhotos(files); }}/>
       </div>
       {viewingIndex !== null && gallery[viewingIndex] && (
-        <div className="photo-viewer" role="dialog" aria-modal="true" aria-label="Progress photo gallery"
-          onClick={event => { if (event.target === event.currentTarget) setViewingIndex(null); }}
-          onTouchStart={event => { touchStartX.current = event.touches[0].clientX; }}
-          onTouchEnd={finishSwipe}>
-          <button className="photo-viewer-close" onClick={() => setViewingIndex(null)} aria-label="Close photo gallery"><IconX size={22}/></button>
+        <div ref={viewerRef} className="photo-viewer" role="dialog" aria-modal="true" aria-label="Progress photo gallery"
+          onClick={event => { if (event.target === event.currentTarget) closeViewer(); }}
+          onTouchStart={startViewerTouch} onTouchMove={moveViewerTouch} onTouchEnd={endViewerTouch}
+          onTouchCancel={() => { touchGesture.current = null; }}>
+          <div className="photo-viewer-zoom" onClick={event => event.stopPropagation()}>
+            <button type="button" disabled={zoom <= 1} onClick={() => setZoomLevel(zoom / 1.5)} aria-label="Zoom out">−</button>
+            <button type="button" onClick={() => setZoomLevel(1)} aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
+            <button type="button" disabled={zoom >= 4} onClick={() => setZoomLevel(zoom * 1.5)} aria-label="Zoom in">+</button>
+          </div>
+          <button className="photo-viewer-close" onClick={closeViewer} aria-label="Close photo gallery"><IconX size={22}/></button>
           {gallery.length > 1 && <button className="photo-viewer-nav prev" onClick={() => moveViewer(-1)} aria-label="Previous photo"><IconLeft size={22}/></button>}
-          <img className="photo-viewer-image" src={gallery[viewingIndex].dataUrl} alt={`Progress photo, ${fmtShort(gallery[viewingIndex].date)}`}/>
+          <img ref={imageRef} className="photo-viewer-image" src={gallery[viewingIndex].dataUrl} alt={`Progress photo, ${fmtShort(gallery[viewingIndex].date)}`}
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}/>
           {gallery.length > 1 && <button className="photo-viewer-nav next" onClick={() => moveViewer(1)} aria-label="Next photo"><IconRight size={22}/></button>}
           <div className="photo-viewer-caption">{fmtShort(gallery[viewingIndex].date)}<small>{viewingIndex + 1} of {gallery.length}</small></div>
         </div>
@@ -4197,12 +4302,30 @@ function App() {
     saveBodyGoals(updated); setBodyGoals(updated);
   }
   function handleDeleteGoal(id) { const u = bodyGoals.filter(g => g.id !== id); saveBodyGoals(u); setBodyGoals(u); }
-  function handleUploadPhoto(file) {
-    compressImage(file).then(dataUrl => {
-      const photo = { id: Date.now().toString(), date: todayISO(), dataUrl };
-      savePhoto(photo).then(() => setPhotos(prev => [...prev, photo].sort((a, b) => a.date.localeCompare(b.date))))
-        .catch(() => showToast('Couldn’t save the photo. Storage may be full.'));
-    });
+  async function handleUploadPhotos(files) {
+    const added = [];
+    let failed = 0;
+    const date = todayISO();
+    for (const file of files) {
+      try {
+        const dataUrl = await compressImage(file);
+        const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const photo = { id, date, dataUrl };
+        await savePhoto(photo);
+        added.push(photo);
+      } catch (error) {
+        console.error('Could not save progress photo.', error);
+        failed++;
+      }
+    }
+    if (added.length) setPhotos(prev => [...prev, ...added].sort((a, b) => a.date.localeCompare(b.date)));
+    if (failed) {
+      showToast(added.length
+        ? `${added.length} photo${added.length === 1 ? '' : 's'} added; ${failed} couldn’t be added.`
+        : `Couldn’t add ${failed === 1 ? 'the photo' : `${failed} photos`}. Try a different image or check device storage.`);
+    } else if (added.length) {
+      showToast(`${added.length} progress photo${added.length === 1 ? '' : 's'} added.`);
+    }
   }
   function handleDeletePhoto(id) {
     const photo = photos.find(p => p.id === id);
@@ -4248,7 +4371,7 @@ function App() {
               onOpenPlan={openPlan} onEditSession={setEditing} onProgAction={handleProgAction} toast={showToast}/>}
             {tab === 'body' && <BodyView bodyEntries={bodyEntries} bodyGoals={bodyGoals} photos={photos} bodyPrefs={bodyPrefs}
               onLogWeight={handleLogWeight} onAddGoal={handleAddGoal} onDeleteGoal={handleDeleteGoal}
-              onTogglePhotos={handleTogglePhotos} onUploadPhoto={handleUploadPhoto} onDeletePhoto={handleDeletePhoto}/>}
+              onTogglePhotos={handleTogglePhotos} onUploadPhoto={handleUploadPhotos} onDeletePhoto={handleDeletePhoto}/>}
             {tab === 'progress' && <ProgressView key={Object.keys(aliases).length} sessions={sessions}
               lastMonth={sessions.some(s => ymOf(s.date) === lastMonth) ? lastMonth : null} onOpenReport={openReport}/>}
             {tab === 'plan' && <PlanView page={planPage} onPage={p => changeTab('plan', p)}

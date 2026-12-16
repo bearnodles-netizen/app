@@ -57,8 +57,10 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - At the end of the full programme, “Download summary” saves a JSON file with
   the plan, logged sessions, weigh-ins, and photos from the first and last
   programme weeks.
-- Tap a progress photo to view it full-screen, then swipe or use the arrows to
-  browse the gallery.
+- Select multiple progress photos at once. Open a photo full-screen to pinch or
+  use the zoom controls, then swipe or use the arrows to browse the gallery.
+- “Compare” shows the first and latest photos side by side; tap it to choose
+  different photos to compare.
 - Gym streaks now count consecutive weeks where every planned session is
   logged. Saved sessions update total visits automatically; you can add or
   remove past visits to include workouts from before using Focus.
