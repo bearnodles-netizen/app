@@ -311,8 +311,17 @@
       user-select: none;
     }
     .drag-handle:active { color: var(--accent); cursor: grabbing; }
-    .list-item.dragging { opacity: 0.45; }
-    .list-item.drop-target { border-color: var(--accent); }
+    .list-item.dragging {
+      opacity: 0.96;
+      border-color: var(--accent);
+      box-shadow: 0 12px 30px #000a;
+      pointer-events: none;
+    }
+    .list-item.drag-placeholder {
+      border: 1px dashed var(--accent);
+      background: var(--accent-soft);
+    }
+    .list-item.drag-placeholder > * { visibility: hidden; }
 
     .icon-button {
       width: 36px;
@@ -830,30 +839,52 @@
       return true;
     }
 
-    function clearRundownDragStyles() {
-      screen.querySelectorAll(".dragging, .drop-target").forEach(row => {
-        row.classList.remove("dragging", "drop-target");
+    let activeReorder = null;
+
+    function moveDraggedRundownRow(pointerY) {
+      const { row, list } = activeReorder;
+      const otherRows = [...list.querySelectorAll("[data-reorder-id]")].filter(item => item !== row);
+      otherRows.forEach(item => item.getAnimations?.().forEach(animation => animation.cancel()));
+      const previousTops = new Map(otherRows.map(item => [item, item.getBoundingClientRect().top]));
+      const before = otherRows.find(item => pointerY < item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2);
+      if (before ? row.nextElementSibling === before : row === list.lastElementChild) return;
+
+      if (before) list.insertBefore(row, before);
+      else list.appendChild(row);
+
+      otherRows.forEach(item => {
+        const offset = previousTops.get(item) - item.getBoundingClientRect().top;
+        if (Math.abs(offset) < 1) return;
+        item.animate?.(
+          [{ transform: `translateY(${offset}px)` }, { transform: "translateY(0)" }],
+          { duration: 110, easing: "ease-out" }
+        );
       });
     }
 
-    function finishRundownDrag(event) {
-      if (!activeReorder || event.pointerId !== activeReorder.pointerId) return;
-      const sourceId = activeReorder.id;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-reorder-id]");
-      let insertionIndex = null;
-      if (target && target.dataset.reorderId !== sourceId) {
-        const sourceIndex = data.rundown.findIndex(entry => entry.id === sourceId);
-        const targetIndex = data.rundown.findIndex(entry => entry.id === target.dataset.reorderId);
-        const afterTarget = event.clientY > target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2;
-        insertionIndex = targetIndex + (afterTarget ? 1 : 0);
-        if (sourceIndex < insertionIndex) insertionIndex--;
-      }
+    function finishRundownDrag(event, commit) {
+      if (!activeReorder || (event && event.pointerId !== activeReorder.pointerId)) return;
+      const drag = activeReorder;
       activeReorder = null;
-      clearRundownDragStyles();
-      if (insertionIndex !== null) moveRundownEntry(sourceId, insertionIndex);
-    }
+      drag.ghost.remove();
+      drag.row.classList.remove("drag-placeholder");
 
-    let activeReorder = null;
+      if (commit) {
+        const entriesById = new Map(data.rundown.map(entry => [entry.id, entry]));
+        data.rundown = [...drag.list.querySelectorAll("[data-reorder-id]")]
+          .map(row => entriesById.get(row.dataset.reorderId))
+          .filter(Boolean);
+        saveData();
+        return;
+      }
+
+      const rowsById = new Map([...drag.list.querySelectorAll("[data-reorder-id]")]
+        .map(row => [row.dataset.reorderId, row]));
+      drag.originalOrder.forEach(id => {
+        const row = rowsById.get(id);
+        if (row) drag.list.appendChild(row);
+      });
+    }
 
     window.focusHandleSystemBack = function () {
       if (currentRoute === "gym") {
@@ -1012,21 +1043,51 @@
       const row = handle && handle.closest("[data-reorder-id]");
       if (!handle || !row) return;
       event.preventDefault();
-      activeReorder = { id: handle.dataset.reorderHandle, pointerId: event.pointerId };
-      row.classList.add("dragging");
+
+      const list = row.closest(".list");
+      const bounds = row.getBoundingClientRect();
+      const ghost = row.cloneNode(true);
+      ghost.classList.add("dragging");
+      ghost.removeAttribute("data-reorder-id");
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.querySelectorAll("button, input, [tabindex]").forEach(control => { control.tabIndex = -1; });
+      Object.assign(ghost.style, {
+        position: "fixed",
+        top: `${bounds.top}px`,
+        left: `${bounds.left}px`,
+        width: `${bounds.width}px`,
+        margin: "0",
+        zIndex: "20"
+      });
+      document.body.appendChild(ghost);
+
+      row.classList.add("drag-placeholder");
+      activeReorder = {
+        pointerId: event.pointerId,
+        row,
+        list,
+        ghost,
+        offsetX: event.clientX - bounds.left,
+        offsetY: event.clientY - bounds.top,
+        originalOrder: [...list.querySelectorAll("[data-reorder-id]")].map(item => item.dataset.reorderId)
+      };
       handle.setPointerCapture(event.pointerId);
     });
     screen.addEventListener("pointermove", event => {
       if (!activeReorder || event.pointerId !== activeReorder.pointerId) return;
-      screen.querySelectorAll(".drop-target").forEach(row => row.classList.remove("drop-target"));
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-reorder-id]");
-      if (target && target.dataset.reorderId !== activeReorder.id) target.classList.add("drop-target");
+      event.preventDefault();
+      activeReorder.ghost.style.left = `${event.clientX - activeReorder.offsetX}px`;
+      activeReorder.ghost.style.top = `${event.clientY - activeReorder.offsetY}px`;
+
+      const edge = 56;
+      if (event.clientY < edge) window.scrollBy(0, -Math.ceil((edge - event.clientY) / 5));
+      else if (event.clientY > window.innerHeight - edge) {
+        window.scrollBy(0, Math.ceil((event.clientY - window.innerHeight + edge) / 5));
+      }
+      moveDraggedRundownRow(event.clientY);
     });
-    screen.addEventListener("pointerup", finishRundownDrag);
-    screen.addEventListener("pointercancel", () => {
-      activeReorder = null;
-      clearRundownDragStyles();
-    });
+    screen.addEventListener("pointerup", event => finishRundownDrag(event, true));
+    screen.addEventListener("pointercancel", event => finishRundownDrag(event, false));
     screen.addEventListener("keydown", event => {
       const handle = event.target.closest("[data-reorder-handle]");
       if (!handle || !["ArrowUp", "ArrowDown"].includes(event.key)) return;

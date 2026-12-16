@@ -48,7 +48,7 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The Focus home screen and settings are in [`www/index.html`](www/index.html).
 - The Gym section is in [`www/gym/`](www/gym/). Its MIT license and the font
   and runtime licenses are included alongside the bundled assets.
-- The To Do List can be reordered by dragging its handle; the up/down arrow
+- The To Do List reorders live as you drag a task's handle; the up/down arrow
   keys also work when a handle is focused.
 - Android Back steps through Gym's open sheets and screens before returning
   from Gym to Focus's home screen. Other Focus sections return to the home
