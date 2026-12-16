@@ -22,6 +22,7 @@ For a local build, install Node.js 24+, Java 21, and the Android SDK, then run:
 
 ```sh
 npm ci
+npm run gym:build
 npx cap sync android
 cd android
 ./gradlew assembleDebug
@@ -46,8 +47,11 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 ## Customize
 
 - The Focus home screen and settings are in [`www/index.html`](www/index.html).
-- The Gym section is in [`www/gym/`](www/gym/). Its MIT license and the font
-  and runtime licenses are included alongside the bundled assets.
+- The Gym app source is in [`src/gym/app.jsx`](src/gym/app.jsx); run
+  `npm run gym:build` after editing it. Its runtime assets and licenses are in
+  [`www/gym/`](www/gym/).
+- In a workout, swipe a set row left to delete it; hold its numbered handle to
+  drag it into a new order.
 - The To Do List reorders live as you drag a task's handle; the up/down arrow
   keys also work when a handle is focused.
 - Android Back steps through Gym's open sheets and screens before returning
@@ -61,6 +65,8 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The status-bar option is in Settings. Swipe down from the top edge to reveal
   the status bar temporarily when it is hidden; the setting is reapplied when
   you return to Focus.
+- Settings also has a shortcut to Android's Home app settings, where you can
+  choose Focus or another installed launcher as the default.
 
 The APK built by GitHub Actions is a debug build for personal use. A signed
 release build can be added later.

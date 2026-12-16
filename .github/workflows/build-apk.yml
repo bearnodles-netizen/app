@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build offline Gym app
+        run: npm run gym:build
+
       - name: Sync app assets
         run: npx cap sync android
 

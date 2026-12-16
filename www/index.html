@@ -452,7 +452,6 @@
       { id: "breakfast", icon: "◒", hint: "Make the morning easy" },
       { id: "game", icon: "✳", hint: "A tiny number game" },
       { id: "gym", icon: "↗", hint: "Move at your own pace" },
-      { id: "now-playing", icon: "▶", hint: "Back to the music" },
       { id: "settings", icon: "⚙", hint: "Make Focus yours" }
     ];
 
@@ -550,7 +549,7 @@
       return `<nav class="menu" aria-label="Focus sections">
         ${MENU.map(item => `<button class="menu-item" type="button" data-route="${item.id}">
           <span class="icon" aria-hidden="true">${item.icon}</span>
-          <span><span class="menu-label">${item.label || (item.id === "now-playing" ? "Now Playing" : titleCase(item.id))}</span>
+          <span><span class="menu-label">${item.label || titleCase(item.id)}</span>
             <span class="menu-hint">${item.hint}</span></span>
           <span class="chevron" aria-hidden="true">›</span>
         </button>`).join("")}
@@ -573,18 +572,11 @@
       }
 
       const item = MENU.find(entry => entry.id === currentRoute);
-      const title = item ? (item.label || (item.id === "now-playing" ? "Now Playing" : titleCase(item.id))) : "Focus";
+      const title = item ? (item.label || titleCase(item.id)) : "Focus";
       header.innerHTML = `<button class="back" type="button" data-route="home"><span aria-hidden="true">←</span> Home</button>
         <div class="eyebrow">FOCUS / ${escapeHTML(title)}</div><h1>${escapeHTML(title)}</h1>`;
       screen.innerHTML = renderRoute(currentRoute);
-      audio.hidden = !["music", "now-playing"].includes(currentRoute) || !activeTrack;
-      if (audio.parentElement !== screen && currentRoute === "now-playing" && activeTrack) {
-        const playerSlot = document.querySelector("#player-slot");
-        if (playerSlot) playerSlot.appendChild(audio);
-      } else if (currentRoute === "music" && activeTrack) {
-        const playerSlot = document.querySelector("#player-slot");
-        if (playerSlot) playerSlot.appendChild(audio);
-      }
+      audio.hidden = currentRoute !== "music" || !activeTrack;
       updatePlayerSlot();
     }
 
@@ -595,7 +587,6 @@
         case "breakfast": return renderBreakfast();
         case "gym": return renderGym();
         case "game": return renderGame();
-        case "now-playing": return renderNowPlaying();
         case "settings": return renderSettings();
         default: return `<p class="muted">That page isn't available.</p>`;
       }
@@ -639,7 +630,6 @@
         <div class="form-row">
           <label class="file-label" for="music-files">Add music</label>
           <input class="file-input" id="music-files" type="file" accept="audio/*" multiple>
-          <button class="button secondary" type="button" data-route="now-playing">Now Playing</button>
         </div>
         ${tracks.length ? `<ul class="list">${tracks.map(track => `<li class="list-item">
           <button class="icon-button" type="button" data-play="${escapeHTML(track.id)}" aria-label="Play ${escapeHTML(track.name)}">▶</button>
@@ -647,21 +637,6 @@
           <button class="icon-button" type="button" data-delete-track="${escapeHTML(track.id)}" aria-label="Remove ${escapeHTML(track.name)}">×</button>
         </li>`).join("")}</ul>` : `<p class="empty">Your library is empty. Add a song to get started.</p>`}
         <div id="player-slot"></div>
-      </section>`;
-    }
-
-    function renderNowPlaying() {
-      return `<section class="card">
-        ${activeTrack ? `<h2 class="track-title">${escapeHTML(activeTrack.name)}</h2>
-          <p class="muted">Playing from your on-device library.</p>
-          <div id="player-slot"></div>
-          <div class="form-row">
-            <button class="button secondary" type="button" data-action="previous-track">Previous</button>
-            <button class="button secondary" type="button" data-action="next-track">Next</button>
-            <button class="button" type="button" data-route="music">Library</button>
-          </div>` : `<h2>Nothing playing yet</h2>
-          <p class="muted">Add audio files to your offline library, then choose a song.</p>
-          <button class="button" type="button" data-route="music" style="margin-top:14px">Open music</button>`}
       </section>`;
     }
 
@@ -692,6 +667,11 @@
           <input class="check" id="hide-status-bar" type="checkbox" data-setting="hideStatusBar" ${data.hideStatusBar ? "checked" : ""}>
         </label>
         <p class="muted" style="margin-top:12px">Swipe down from the top edge to reveal it temporarily.</p>
+      </section>
+      <section class="card">
+        <h2>Home app</h2>
+        <p class="muted">Choose which launcher opens when you press Home. Android will ask you to confirm the change.</p>
+        <button class="button secondary" type="button" data-action="choose-launcher" style="margin-top:14px">Choose home app</button>
       </section>
       <section class="card">
         <h2>Your data</h2>
@@ -795,10 +775,7 @@
     }
 
     async function changeTrack(direction) {
-      if (!tracks.length) {
-        showToast("Add music to your library first.");
-        return;
-      }
+      if (!tracks.length) return;
       const index = tracks.findIndex(track => activeTrack && track.id === activeTrack.id);
       const next = (index + direction + tracks.length) % tracks.length;
       await playTrack(tracks[next].id);
@@ -987,10 +964,13 @@
         gameTarget = randomNumber();
         gameAttempts = 0;
         render();
-      } else if (action === "previous-track") {
-        changeTrack(-1).catch(handleMusicError);
-      } else if (action === "next-track") {
-        changeTrack(1).catch(handleMusicError);
+      } else if (action === "choose-launcher") {
+        const bridge = window.FocusNative;
+        if (!bridge || typeof bridge.openHomeSettings !== "function") {
+          showToast("Home app settings are available in the installed Android app.");
+        } else {
+          bridge.openHomeSettings();
+        }
       } else if (action === "clear-data") {
         if (confirm("Clear your Focus and gym data, including saved music and workout logs? This cannot be undone.")) {
           clearAllData().catch(error => {
