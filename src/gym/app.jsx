@@ -2499,6 +2499,10 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
         deleteTimer.current = setTimeout(() => {
           deleteTimer.current = null;
           gesture.wrapper.classList.remove('is-swiping');
+          // Rows are keyed by position, so React may reuse this node for the next set.
+          gesture.row.style.transition = '';
+          gesture.row.style.transform = '';
+          gesture.row.style.opacity = '';
           deleteSet(gesture.setIndex);
         }, 150);
         return;
