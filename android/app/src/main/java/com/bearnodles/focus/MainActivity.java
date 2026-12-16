@@ -92,11 +92,11 @@ public class MainActivity extends BridgeActivity {
             String selectedAlias;
             String otherAlias;
             if (ICON_ORIGINAL.equals(icon)) {
-                selectedAlias = BuildConfig.APPLICATION_ID + ".LauncherIconOriginal";
-                otherAlias = BuildConfig.APPLICATION_ID + ".LauncherIconBlackBlue";
+                selectedAlias = MainActivity.this.getPackageName() + ".LauncherIconOriginal";
+                otherAlias = MainActivity.this.getPackageName() + ".LauncherIconBlackBlue";
             } else if (ICON_BLACK_BLUE.equals(icon)) {
-                selectedAlias = BuildConfig.APPLICATION_ID + ".LauncherIconBlackBlue";
-                otherAlias = BuildConfig.APPLICATION_ID + ".LauncherIconOriginal";
+                selectedAlias = MainActivity.this.getPackageName() + ".LauncherIconBlackBlue";
+                otherAlias = MainActivity.this.getPackageName() + ".LauncherIconOriginal";
             } else {
                 Log.w("Focus", "Ignoring unknown launcher icon selection.");
                 return false;
