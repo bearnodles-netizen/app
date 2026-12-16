@@ -726,6 +726,9 @@
     }
     .session .set-row { touch-action: pan-y; }
     .session .set-row .set-n[data-set-handle] { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+    .session .set-row.focus .set-in { touch-action: pan-y; }
+    .session .set-swipe-wrap.is-swiping > .set-row.q { background: var(--s1); }
+    .session .set-gesture-hint { margin: 4px 4px 0; font-size: 12px; color: var(--t3); }
     .set-hit { grid-column: 1 / 4; display: grid; grid-template-columns: 36px 1fr 1fr; gap: 8px; align-items: center; text-align: left; min-width: 0; }
     .set-hit .pill.wide { grid-column: 2 / 4; }
     .set-hit:active { opacity: .6; }

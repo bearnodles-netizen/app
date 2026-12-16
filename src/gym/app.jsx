@@ -862,8 +862,10 @@ async function snapshotMatchesPhone(snap) {
   return a.length === b.length && a.every(p => b.some(q => q.id === p.id && q.date === p.date && q.dataUrl === p.dataUrl));
 }
 const fmtCounts = c => `${c.sessions} session${c.sessions === 1 ? '' : 's'}, ${c.weighIns} weigh-in${c.weighIns === 1 ? '' : 's'}, ${c.photos} photo${c.photos === 1 ? '' : 's'}`;
-// On an iPhone home-screen app the share sheet ("Save to Files") is the dependable way to get a file out. Elsewhere, a download.
+// Use Android's save picker, the iOS share sheet, or a browser download as available.
 function saveTextFile(text, filename) {
+  const bridge = window.FocusNative;
+  if (bridge && typeof bridge.saveJsonFile === 'function' && bridge.saveJsonFile(text, filename)) return;
   try {
     const file = new File([text], filename, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
@@ -876,12 +878,7 @@ function saveTextFile(text, filename) {
 }
 
 function downloadJSON(obj, filename) {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveTextFile(JSON.stringify(obj, null, 2), filename);
 }
 
 async function exportProgramme(plan, sessions, bodyEntries, planImportDate) {
@@ -891,8 +888,7 @@ async function exportProgramme(plan, sessions, bodyEntries, planImportDate) {
   const lastWeekEnd     = addDays(lastWeekStart, 7);
   const firstWeekEnd    = addDays(importWeekStart, 7);
   const inRange = (d, a, b) => { const t = new Date(d + 'T12:00:00'); return t >= a && t < b; };
-  let allPhotos = [];
-  try { allPhotos = await loadAllPhotos(); } catch (e) {}
+  const allPhotos = await loadAllPhotos();
   downloadJSON({
     exportedAt: new Date().toISOString(),
     programme: { totalWeeks, startDate: planImportDate, endDate: localISO(addDays(lastWeekStart, 6)), plan },
@@ -1789,7 +1785,7 @@ function HomeView({ sessions, bodyEntries, plan, prog, progHistory, pauses, past
 // Train: this programme week, sessions in any order
 // ─────────────────────────────────────────
 
-function ProgrammeCompleteView({ plan, sessions, bodyEntries, planImportDate, prog, onOpenPlan, onProgAction }) {
+function ProgrammeCompleteView({ plan, sessions, bodyEntries, planImportDate, prog, onOpenPlan, onProgAction, toast }) {
   const [exporting, setExporting] = useState(false);
   const total = getTotalProgrammeWeeks(plan);
   const progSess = programmeSessions(sessions, prog, planImportDate);
@@ -1799,7 +1795,7 @@ function ProgrammeCompleteView({ plan, sessions, bodyEntries, planImportDate, pr
     <div className="view-enter">
       <div className="date-line" style={{ marginBottom: 6 }}>{prog.name}</div>
       <div className="page-title">Programme done</div>
-      <p className="page-sub" style={{ marginBottom: 16 }}>All {total} weeks finished. Download the summary and give it to your coach or AI to plan the next block.</p>
+      <p className="page-sub" style={{ marginBottom: 16 }}>All {total} weeks finished. Save a JSON summary with your programme, logged sessions, weigh-ins and first/last week photos to share with your coach or AI for the next block.</p>
       <div className="card">
         <div className="stat-grid" style={{ marginBottom: 16 }}>
           <div className="stat"><div className="stat-k">Sessions</div><div className="stat-v">{progSess.length}</div></div>
@@ -1807,7 +1803,15 @@ function ProgrammeCompleteView({ plan, sessions, bodyEntries, planImportDate, pr
           <div className="stat"><div className="stat-k">Weight</div><div className="stat-v">{change === null ? '–' : `${change > 0 ? '+' : ''}${change}`}<small>kg</small></div></div>
         </div>
         <button className="btn btn-primary" disabled={exporting} style={{ marginBottom: 10 }}
-          onClick={() => { setExporting(true); exportProgramme(plan, sessions, bodyEntries, planImportDate).finally(() => setExporting(false)); }}>
+          onClick={() => {
+            setExporting(true);
+            exportProgramme(plan, sessions, bodyEntries, planImportDate)
+              .catch(error => {
+                console.error("Could not prepare the programme summary.", error);
+                toast("Couldn't prepare the summary. Please try again.");
+              })
+              .finally(() => setExporting(false));
+          }}>
           {exporting ? 'Preparing…' : 'Download summary'}
         </button>
         <button className="btn btn-secondary" style={{ marginBottom: 10 }} onClick={() => onOpenPlan('import')}>Import the next programme</button>
@@ -1817,7 +1821,7 @@ function ProgrammeCompleteView({ plan, sessions, bodyEntries, planImportDate, pr
   );
 }
 
-function TrainView({ plan, sessions, prog, progHistory, bodyEntries, planImportDate, session, onResume, onStartSession, onOpenSession, onOpenPlan, onEditSession, onProgAction }) {
+function TrainView({ plan, sessions, prog, progHistory, bodyEntries, planImportDate, session, onResume, onStartSession, onOpenSession, onOpenPlan, onEditSession, onProgAction, toast }) {
   const [menu, setMenu] = useState(false);
   const total = getTotalProgrammeWeeks(plan);
   const recent = sortSessions(sessions).reverse().slice(0, 8);
@@ -1867,7 +1871,7 @@ function TrainView({ plan, sessions, prog, progHistory, bodyEntries, planImportD
   }
   if (prog.week > total) {
     return (<>
-      <ProgrammeCompleteView plan={plan} sessions={sessions} bodyEntries={bodyEntries} planImportDate={planImportDate} prog={prog} onOpenPlan={onOpenPlan} onProgAction={onProgAction}/>
+      <ProgrammeCompleteView plan={plan} sessions={sessions} bodyEntries={bodyEntries} planImportDate={planImportDate} prog={prog} onOpenPlan={onOpenPlan} onProgAction={onProgAction} toast={toast}/>
       <Recent/><Past/>
     </>);
   }
@@ -2409,12 +2413,12 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
 
   function onSetPointerDown(event) {
     if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    if (event.target.closest('input, textarea, select')) return;
     const row = event.target.closest('.set-row');
     const wrapper = row?.closest('.set-swipe-wrap');
     if (!row || !wrapper) return;
 
     const pointerDownOnHandle = !!event.target.closest('[data-set-handle]');
+    const isInput = !!event.target.closest('input, textarea, select');
     const gesture = {
       pointerId: event.pointerId,
       setIndex: Number(wrapper.dataset.setIndex),
@@ -2428,7 +2432,7 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
       timer: null,
     };
     setGesture.current = gesture;
-    if (pointerDownOnHandle) {
+    if (pointerDownOnHandle && !isInput) {
       gesture.timer = setTimeout(() => startSetDrag(gesture), 260);
     }
   }
@@ -2485,9 +2489,9 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
       return;
     }
 
-    if (gesture.mode === 'swipe' && !cancelled) {
+    if (gesture.mode === 'swipe') {
       const threshold = Math.max(64, gesture.row.offsetWidth * 0.28);
-      if (event.clientX - gesture.startX <= -threshold) {
+      if (!cancelled && event.clientX - gesture.startX <= -threshold) {
         markSetClickSuppressed();
         gesture.row.style.transition = 'transform 150ms ease, opacity 150ms ease';
         gesture.row.style.transform = `translateX(-${gesture.row.offsetWidth}px)`;
@@ -2499,6 +2503,7 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
         }, 150);
         return;
       }
+      markSetClickSuppressed();
     }
 
     gesture.wrapper.classList.remove('is-swiping');
@@ -2665,6 +2670,7 @@ function ExerciseCard({ ex, idx, session, planList, sessions, library, ease, isT
           );
         })}
       </div>
+      <p className="set-gesture-hint">Swipe left to delete · hold the set number to drag and reorder</p>
       <button className="add-set" onClick={() => { haptic(); patch(e => ({ ...e, sets: [...e.sets, blankSet(e.exercise)] })); }}><IconPlus size={16}/> Add set</button>
       {plates !== null && ex.sets[plates] && (
         <PlateSheet title={`${ex.exercise}, set ${plates + 1}`} value={ex.sets[plates].weight ?? ''} barKg={barKg} onBar={onBar}
@@ -4235,7 +4241,7 @@ function App() {
             {tab === 'week' && <TrainView plan={plan} sessions={sessions} prog={prog} progHistory={progHistory} bodyEntries={bodyEntries}
               planImportDate={planImportDate} session={session} onResume={() => setSessionOpen(true)}
               onStartSession={handleStartSession} onOpenSession={handleOpenSession}
-              onOpenPlan={openPlan} onEditSession={setEditing} onProgAction={handleProgAction}/>}
+              onOpenPlan={openPlan} onEditSession={setEditing} onProgAction={handleProgAction} toast={showToast}/>}
             {tab === 'body' && <BodyView bodyEntries={bodyEntries} bodyGoals={bodyGoals} photos={photos} bodyPrefs={bodyPrefs}
               onLogWeight={handleLogWeight} onAddGoal={handleAddGoal} onDeleteGoal={handleDeleteGoal}
               onTogglePhotos={handleTogglePhotos} onUploadPhoto={handleUploadPhoto} onDeletePhoto={handleDeletePhoto}/>}

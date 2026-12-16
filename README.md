@@ -50,10 +50,13 @@ On Android, open **Settings → Apps → Default apps → Home app** and choose
 - The Gym app source is in [`src/gym/app.jsx`](src/gym/app.jsx); run
   `npm run gym:build` after editing it. Its runtime assets and licenses are in
   [`www/gym/`](www/gym/).
-- In a workout, swipe a set row left to delete it; hold its numbered handle to
-  drag it into a new order.
+- In a workout, swipe a set row left to delete it; hold its numbered handle
+  and drag it to reorder.
 - The Home screen’s “This week” strip is a progress summary, not a selector;
   the session rows on Train open that session’s editor.
+- At the end of the full programme, “Download summary” saves a JSON file with
+  the plan, logged sessions, weigh-ins, and photos from the first and last
+  programme weeks.
 - Tap a progress photo to view it full-screen, then swipe or use the arrows to
   browse the gallery.
 - Gym streaks now count consecutive weeks where every planned session is
